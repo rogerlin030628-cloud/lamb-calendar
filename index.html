@@ -838,9 +838,16 @@
         <button class="modal-close" type="button" data-close="groupModal">✕</button>
       </div>
       <div class="modal-body">
-        <div class="card" style="background:#EFF6FF; border-color:#BFDBFE; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-          <span style="font-size:11px; color:#1E40AF; font-weight:700;">勾選即可控制該群組行程是否顯示</span>
-          <button id="btnSyncGoogleGroups" type="button" class="btn btn-primary btn-sm">🔄 同步 Google 群組</button>
+        <div class="card" style="background:#EFF6FF; border-color:#BFDBFE; display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size:11px; color:#1E40AF; font-weight:700;">勾選即可控制該群組行程是否顯示</span>
+            <button id="btnSyncGoogleGroups" type="button" class="btn btn-primary btn-sm">🔄 同步 Google 群組</button>
+          </div>
+          <div id="groupSyncStatus" style="font-size:10.5px; color:#374151; font-weight:600; display:none;"></div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnGroupsSelectAll" type="button" class="btn btn-gray btn-sm" style="flex:1;">全選顯示</button>
+            <button id="btnGroupsClearAll" type="button" class="btn btn-gray btn-sm" style="flex:1;">全部隱藏</button>
+          </div>
         </div>
         <div id="groupList" style="display:flex; flex-direction:column; gap:6px;"></div>
         <div class="card" style="display:flex; gap:6px; align-items:center;">
@@ -1957,18 +1964,29 @@
       function openGroupModal() {
         document.getElementById('groupList').innerHTML = appState.groups.map(function (g, i) {
           const vis = g.visible !== false;
-          return '<div class="field-row">' +
+          const cnt = appState.events.filter(function (ev) { return !ev.layer && ev.groupId === g.id; }).length;
+          return '<div class="field-row" style="gap:6px;">' +
             '<input type="checkbox" title="顯示/隱藏此群組" data-gvis="' + i + '"' + (vis ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:' + g.color + ';cursor:pointer;" />' +
             '<input type="color" value="' + g.color + '" data-gcolor="' + i + '" style="width:32px;height:30px;border:none;cursor:pointer;" />' +
             '<input type="text" class="input" value="' + escapeHtml(g.name) + '" data-gname="' + i + '" style="flex:1;' + (vis ? '' : 'opacity:0.55;') + '" />' +
+            '<span style="font-size:10px;color:#6B7280;white-space:nowrap;">' + (g.googleId ? 'G·' : '') + cnt + '筆</span>' +
           '</div>';
         }).join('');
         openModal('groupModal');
       }
-      function syncGoogleGroups(showMsg) {
+      function syncGoogleGroups(showMsg, onDone) {
         const icon = document.getElementById('syncIcon');
+        const statusEl = document.getElementById('groupSyncStatus');
         if (icon) icon.classList.add('spinning');
-        const applyList = function (remoteGroups) {
+
+        const setStatus = function (text, color) {
+          if (!statusEl) return;
+          statusEl.style.display = 'block';
+          statusEl.textContent = text;
+          statusEl.style.color = color || '#374151';
+        };
+
+        const applyList = function (remoteGroups, isReal) {
           remoteGroups.forEach(function (rg) {
             const existing = appState.groups.find(function (g) {
               return (rg.googleId && g.googleId === rg.googleId) || g.name === rg.name;
@@ -1997,30 +2015,42 @@
           }
           renderCalendar();
           if (icon) icon.classList.remove('spinning');
-          if (showMsg) showToast('✓ 已同步 ' + remoteGroups.length + ' 個 Google 行事曆群組');
+          if (isReal) {
+            setStatus('✓ 已從 Google 下載 ' + remoteGroups.length + ' 個真實群組，可勾選下方項目決定是否顯示', '#065F46');
+          } else {
+            setStatus('⚠ 尚未填入 Google Apps Script 網址，目前顯示預設範例群組', '#B45309');
+          }
+          if (showMsg) {
+            showToast(isReal ? ('✓ 已下載 ' + remoteGroups.length + ' 個 Google 群組') : '⚠ 請先在「設定」填入 GAS 網址');
+          }
+          if (onDone) onDone(remoteGroups.length, isReal);
         };
 
-        if (appState.sync && appState.sync.gasUrl) {
-          fetch(appState.sync.gasUrl + '?action=getCalendars')
-            .then(function (r) { return r.json(); })
+        const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
+        if (gasUrl) {
+          const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
+          const fetchUrl = gasUrl + sep + 'action=getCalendars&_t=' + Date.now();
+          setStatus('正在連線 Google 行事曆讀取群組清單...', '#1D4ED8');
+          fetch(fetchUrl, { method: 'GET', redirect: 'follow' })
+            .then(function (r) {
+              if (!r.ok) throw new Error('HTTP ' + r.status);
+              return r.json();
+            })
             .then(function (data) {
-              if (Array.isArray(data) && data.length) {
-                applyList(data.map(function (c) {
+              const list = Array.isArray(data) ? data : (data && Array.isArray(data.calendars) ? data.calendars : null);
+              if (list && list.length) {
+                applyList(list.map(function (c) {
                   return { name: c.name, color: c.color || '#2563EB', googleId: c.id };
-                }));
+                }), true);
               } else {
-                throw new Error('empty');
+                throw new Error('回傳格式為空或非陣列');
               }
             })
-            .catch(function () {
-              applyList([
-                { name: '召會生活', color: '#7E22CE', googleId: 'google_church@group.calendar.google.com' },
-                { name: '家庭時光', color: '#DC2626', googleId: 'google_family@group.calendar.google.com' },
-                { name: '財務繳費', color: '#0284C7', googleId: 'google_finance@group.calendar.google.com' },
-                { name: '航班旅遊', color: '#059669', googleId: 'google_travel@group.calendar.google.com' },
-                { name: '工作/其他', color: '#374151', googleId: 'primary' },
-                { name: 'Google 個人提醒', color: '#D97706', googleId: 'google_reminders@group.calendar.google.com' }
-              ]);
+            .catch(function (err) {
+              if (icon) icon.classList.remove('spinning');
+              setStatus('✕ 下載 Google 群組失敗（' + (err.message || '連線錯誤') + '）。請確認 GAS 部署權限為「所有人」且網址正確。', '#DC2626');
+              if (showMsg) showToast('✕ 下載 Google 群組失敗，請確認設定');
+              if (onDone) onDone(0, false);
             });
         } else {
           setTimeout(function () {
@@ -2031,14 +2061,30 @@
               { name: '航班旅遊', color: '#059669', googleId: 'google_travel@group.calendar.google.com' },
               { name: '工作/其他', color: '#374151', googleId: 'primary' },
               { name: 'Google 個人提醒', color: '#D97706', googleId: 'google_reminders@group.calendar.google.com' }
-            ]);
-          }, 450);
+            ], false);
+          }, 300);
         }
       }
       document.getElementById('btnOpenGroupsFromForm').addEventListener('click', openGroupModal);
       document.getElementById('btnOpenGroupMgrFromCal').addEventListener('click', openGroupModal);
       document.getElementById('btnSyncGoogleGroups').addEventListener('click', function () {
         syncGoogleGroups(true);
+      });
+      document.getElementById('btnGroupsSelectAll').addEventListener('click', function () {
+        appState.groups.forEach(function (g) { g.visible = true; });
+        saveState();
+        renderCalendarGroupsToggleList();
+        openGroupModal();
+        renderCalendar();
+        showToast('已顯示全部群組');
+      });
+      document.getElementById('btnGroupsClearAll').addEventListener('click', function () {
+        appState.groups.forEach(function (g) { g.visible = false; });
+        saveState();
+        renderCalendarGroupsToggleList();
+        openGroupModal();
+        renderCalendar();
+        showToast('已隱藏全部群組');
       });
       document.getElementById('calendarGroupsToggleList').addEventListener('change', function (e) {
         const vi = e.target.getAttribute('data-cal-gvis');
@@ -2339,26 +2385,90 @@
       });
 
       /* ================= Google Sync & Settings ================= */
+      function syncGoogleEventsForMonth(year, monthIndex, onDone) {
+        if (!appState.sync || !appState.sync.gasUrl) {
+          if (onDone) onDone(0, false);
+          return;
+        }
+        const sep = appState.sync.gasUrl.indexOf('?') === -1 ? '?' : '&';
+        const url = appState.sync.gasUrl + sep + 'action=getEvents&year=' + year + '&month=' + (monthIndex + 1);
+        fetch(url)
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data || !data.ok || !Array.isArray(data.events)) {
+              throw new Error('invalid_events');
+            }
+            const rangeStart = fmtDate(new Date(year, monthIndex, -6));
+            const rangeEnd = fmtDate(new Date(year, monthIndex + 1, 8));
+            appState.events = appState.events.filter(function (ev) {
+              if (ev.source !== 'google') return true;
+              const sd = ev.startDate || '';
+              return sd < rangeStart || sd > rangeEnd;
+            });
+
+            data.events.forEach(function (gev) {
+              let grp = appState.groups.find(function (g) { return g.googleId === gev.googleCalendarId; });
+              if (!grp) grp = appState.groups[0];
+              appState.events.push({
+                id: 'g_' + gev.id,
+                googleId: gev.id,
+                googleCalendarId: gev.googleCalendarId,
+                source: 'google',
+                title: gev.title || '(無標題)',
+                startDate: gev.startDate,
+                endDate: gev.endDate || gev.startDate,
+                startTime: gev.startTime || '09:00',
+                endTime: gev.endTime || '10:00',
+                allDay: !!gev.allDay,
+                groupId: grp ? grp.id : 'grp_work',
+                location: gev.location || '',
+                notes: gev.notes || '',
+                isImportant: false,
+                isDone: false,
+                isBold: false,
+                isItalic: false,
+                isFramed: false,
+                stickerId: ''
+              });
+            });
+
+            saveState();
+            renderCalendar();
+            if (onDone) onDone(data.events.length, true);
+          })
+          .catch(function () {
+            if (onDone) onDone(0, false);
+          });
+      }
+
       function runGoogleSync(fromSettings) {
         if (!fromSettings && !appState.sync.gasUrl && !appState.sync.clientId && !appState.sync.connected) {
           openSettingsModal();
-          showToast('請先設定 Google 同步或點擊測試同步');
+          showToast('請先填入 Google Apps Script URL');
           return;
         }
         const icon = document.getElementById('syncIcon');
         if (icon) icon.classList.add('spinning');
-        syncGoogleGroups(false);
-        setTimeout(function () {
-          if (icon) icon.classList.remove('spinning');
-          const now = new Date();
-          const ts = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
-          appState.sync.connected = true;
-          appState.sync.lastTime = ts;
-          saveState();
-          applyAppearance();
-          updateSyncBadge();
-          showToast('✓ Google 行事曆與群組同步完成 (' + ts + ')');
-        }, 700);
+
+        syncGoogleGroups(false, function () {
+          syncGoogleEventsForMonth(appState.viewYear, appState.viewMonth, function (count, ok) {
+            if (icon) icon.classList.remove('spinning');
+            const now = new Date();
+            const ts = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+            appState.sync.connected = true;
+            appState.sync.lastTime = ts;
+            saveState();
+            applyAppearance();
+            updateSyncBadge();
+            if (fromSettings) closeModal('settingsModal');
+            openGroupModal();
+            if (ok) {
+              showToast('✓ 已同步 Google 行程 ' + count + ' 筆，請勾選要顯示的群組');
+            } else {
+              showToast(appState.sync.gasUrl ? '⚠ 無法讀取 Google 行程，請確認 GAS 網址與權限' : '✓ 已同步 Google 群組，請勾選要顯示的項目');
+            }
+          });
+        });
       }
       function updateSyncBadge() {
         const b = document.getElementById('settingsSyncBadge');
