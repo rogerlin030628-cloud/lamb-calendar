@@ -254,6 +254,7 @@
       min-height: 92px;
       display: flex;
       flex-direction: column;
+      justify-content: flex-start;
       border-bottom: 1px solid var(--grid-border);
       overflow: hidden;
     }
@@ -279,6 +280,7 @@
     .week-heads {
       position: relative;
       z-index: 2;
+      flex: 0 0 auto;
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       pointer-events: none;
@@ -332,22 +334,24 @@
       border-radius: 3px;
     }
 
-    /* Unified per-week content grid so each day starts from the very top free slot */
+    /* Unified per-week content grid — flex: 0 0 auto prevents Android Chrome from stretching grid rows vertically */
     .week-content-grid {
       position: relative;
       z-index: 2;
-      flex: 1;
+      flex: 0 0 auto;
+      height: auto;
       width: 100%;
       max-width: 100%;
       overflow: hidden;
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
-      grid-auto-rows: min-content;
+      grid-auto-rows: max-content;
       row-gap: var(--ev-gap);
       column-gap: 1px;
       padding: 1px 1px var(--cell-pad) 1px;
       pointer-events: none;
       align-content: start;
+      align-items: start;
     }
     .ev-span-bar {
       pointer-events: auto;
@@ -1197,7 +1201,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.2</span>
+          小羊行事曆 <span id="appVersionText">v1.1.3</span>
         </div>
       </div>
     </div>
@@ -1233,7 +1237,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.2';
+      const APP_VERSION = 'v1.1.3';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
