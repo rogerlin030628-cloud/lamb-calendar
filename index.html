@@ -1002,6 +1002,10 @@
             <button id="btnGroupsSelectAll" type="button" class="btn btn-gray btn-sm" style="flex:1;">全選顯示</button>
             <button id="btnGroupsClearAll" type="button" class="btn btn-gray btn-sm" style="flex:1;">全部隱藏</button>
           </div>
+          <label style="display:flex; align-items:center; gap:6px; font-size:11px; color:#1E40AF; font-weight:700; cursor:pointer; padding-top:4px; border-top:1px solid #BFDBFE;">
+            <input id="chkShowHiddenInForm" type="checkbox" style="width:15px;height:15px;accent-color:#2563EB;" />
+            <span>新增／編輯行程時，顯示未啟用（隱藏）的群組</span>
+          </label>
         </div>
         <div id="groupList" style="display:flex; flex-direction:column; gap:6px;"></div>
         <div class="card" style="display:flex; gap:6px; align-items:center;">
@@ -1228,7 +1232,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.6</span>
+          小羊行事曆 <span id="appVersionText">v1.1.7</span>
         </div>
       </div>
     </div>
@@ -1264,7 +1268,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.6';
+      const APP_VERSION = 'v1.1.7';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1667,6 +1671,7 @@
         selectedDate: NOW_STR,
         showLunar: true,
         onlyImportant: false,
+        showHiddenGroupsInForm: false,
         activeHolidays: { TW: true, JP: false, US: false, KR: false },
         groups: [
           { id: 'grp_church', name: '召會生活', color: '#7E22CE', visible: true, googleId: 'google_church@group.calendar.google.com' },
@@ -2358,14 +2363,26 @@
       });
 
       /* ================= Event Form ================= */
-      function populateFormSelects() {
+      function populateFormSelects(forceIncludeGroupId) {
         const grpSel = document.getElementById('evGroup');
         if (grpSel) {
           const cur = grpSel.value;
-          grpSel.innerHTML = appState.groups.map(function (g) {
-            return '<option value="' + g.id + '">' + escapeHtml(g.name) + '</option>';
+          const allowHidden = !!appState.showHiddenGroupsInForm;
+          let list = appState.groups.filter(function (g) {
+            return allowHidden || g.visible !== false || g.id === forceIncludeGroupId;
+          });
+          if (!list.length) list = appState.groups;
+
+          grpSel.innerHTML = list.map(function (g) {
+            const hiddenTag = g.visible === false ? '（未啟用）' : '';
+            return '<option value="' + g.id + '">' + escapeHtml(g.name) + hiddenTag + '</option>';
           }).join('');
-          if (cur) grpSel.value = cur;
+
+          if (forceIncludeGroupId && list.some(function (g) { return g.id === forceIncludeGroupId; })) {
+            grpSel.value = forceIncludeGroupId;
+          } else if (cur && list.some(function (g) { return g.id === cur; })) {
+            grpSel.value = cur;
+          }
         }
         const stSel = document.getElementById('evSticker');
         if (stSel) {
@@ -2402,12 +2419,16 @@
       }
 
       function openEventForm(evObj, defaultDate) {
-        populateFormSelects();
         const isEdit = !!evObj;
+        const targetGroupId = isEdit
+          ? (evObj.groupId || appState.groups[0].id)
+          : ((appState.groups.find(function (g) { return g.visible !== false; }) || appState.groups[0]).id);
+        populateFormSelects(isEdit ? targetGroupId : null);
+
         document.getElementById('eventFormTitle').textContent = isEdit ? '編輯行程' : '新增行程';
         document.getElementById('evId').value = isEdit ? evObj.id : '';
         document.getElementById('evTitle').value = isEdit ? (evObj.title || '') : '';
-        document.getElementById('evGroup').value = isEdit ? (evObj.groupId || appState.groups[0].id) : appState.groups[0].id;
+        document.getElementById('evGroup').value = targetGroupId;
         document.getElementById('evImportant').checked = isEdit ? !!evObj.isImportant : false;
         document.getElementById('evDone').checked = isEdit ? !!evObj.isDone : false;
         document.getElementById('evAllDay').checked = isEdit ? !!evObj.allDay : false;
@@ -2489,11 +2510,22 @@
         renderCalendar();
         closeModal('eventFormModal');
         showToast(id ? '已更新行程' : '已新增行程');
+
+        if (id) {
+          const savedEv = appState.events.find(function (x) { return x.id === id; });
+          pushEventToGoogle(savedEv && savedEv.googleId ? 'update' : 'create', savedEv || payload);
+        } else {
+          pushEventToGoogle('create', payload);
+        }
       });
 
       document.getElementById('btnDeleteEvent').addEventListener('click', function () {
         const id = document.getElementById('evId').value;
         if (!id) return;
+        const targetEv = appState.events.find(function (x) { return x.id === id; });
+        if (targetEv && targetEv.googleId) {
+          pushEventToGoogle('delete', targetEv);
+        }
         appState.events = appState.events.filter(function (x) { return x.id !== id; });
         saveState();
         renderCalendar();
@@ -2600,6 +2632,9 @@
         }).join('');
       }
       function openGroupModal() {
+        const chkHidden = document.getElementById('chkShowHiddenInForm');
+        if (chkHidden) chkHidden.checked = !!appState.showHiddenGroupsInForm;
+
         document.getElementById('groupList').innerHTML = appState.groups.map(function (g, i) {
           const vis = g.visible !== false;
           const cnt = appState.events.filter(function (ev) { return !ev.layer && ev.groupId === g.id; }).length;
@@ -2737,6 +2772,12 @@
         openGroupModal();
         renderCalendar();
         showToast('已隱藏全部群組');
+      });
+      document.getElementById('chkShowHiddenInForm').addEventListener('change', function (e) {
+        appState.showHiddenGroupsInForm = e.target.checked;
+        saveState();
+        populateFormSelects();
+        showToast(e.target.checked ? '新增時會顯示未啟用的群組' : '新增時會隱藏未啟用的群組');
       });
       document.getElementById('groupList').addEventListener('change', function (e) {
         const vi = e.target.getAttribute('data-gvis');
@@ -3173,6 +3214,59 @@
       });
 
       /* ================= Google Sync & Settings ================= */
+      function pushEventToGoogle(action, evObj) {
+        const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
+        if (!gasUrl || !evObj || evObj.layer) return;
+
+        const grp = appState.groups.find(function (g) { return g.id === evObj.groupId; });
+        const targetCalId = (grp && grp.googleId) ? grp.googleId : (evObj.googleCalendarId || '');
+        const icon = document.getElementById('syncIcon');
+        if (icon) icon.classList.add('spinning');
+
+        const body = {
+          action: action,
+          id: evObj.googleId || '',
+          googleCalendarId: targetCalId,
+          title: evObj.title || '',
+          startDate: evObj.startDate,
+          endDate: evObj.endDate || evObj.startDate,
+          startTime: evObj.startTime || '09:00',
+          endTime: evObj.endTime || '10:00',
+          allDay: !!evObj.allDay,
+          location: evObj.location || '',
+          notes: evObj.notes || ''
+        };
+
+        fetch(gasUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(body)
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (icon) icon.classList.remove('spinning');
+            if (!data || !data.ok) {
+              showToast('⚠ Google 同步失敗：' + ((data && data.error) || '未知錯誤'));
+              return;
+            }
+            if (action === 'create' && data.id) {
+              const idx = appState.events.findIndex(function (x) { return x.id === evObj.id; });
+              if (idx !== -1) {
+                appState.events[idx].googleId = data.id;
+                appState.events[idx].googleCalendarId = targetCalId || 'primary';
+                appState.events[idx].source = 'google';
+                saveState();
+              }
+            }
+            showToast(action === 'delete' ? '✓ 已從 Google 行事曆刪除' : '✓ 已即時同步到 Google 行事曆');
+          })
+          .catch(function () {
+            if (icon) icon.classList.remove('spinning');
+            showToast('⚠ 無法連線到 Google 同步（已先存於本機）');
+          });
+      }
+
       function syncGoogleEventsForMonth(year, monthIndex, onDone) {
         if (!appState.sync || !appState.sync.gasUrl) {
           if (onDone) onDone(0, false);
