@@ -832,7 +832,7 @@
   <div id="dayDetailModal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 id="dayDetailTitle">2026年12月17日</h3>
+        <h3 id="dayDetailTitle">2026年12月18日</h3>
         <button class="modal-close" type="button" data-close="dayDetailModal">✕</button>
       </div>
       <div class="modal-body">
@@ -1228,7 +1228,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.5</span>
+          小羊行事曆 <span id="appVersionText">v1.1.6</span>
         </div>
       </div>
     </div>
@@ -1264,7 +1264,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.5';
+      const APP_VERSION = 'v1.1.6';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1293,7 +1293,7 @@
       function pad2(n) { return String(n).padStart(2, '0'); }
       function fmtDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
       function parseDate(str) {
-        const p = (str || '2026-12-17').split('-');
+        const p = (str || fmtDate(new Date())).split('-');
         return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
       }
       function diffDays(aStr, bStr) {
@@ -1658,11 +1658,13 @@
       };
 
       /* ================= Default App State ================= */
+      const NOW_DATE = new Date();
+      const NOW_STR = fmtDate(NOW_DATE);
       const DEFAULT_STATE = {
-        viewYear: 2026,
-        viewMonth: 11, // 0-indexed => December 2026
-        todayStr: '2026-12-17',
-        selectedDate: '2026-12-17',
+        viewYear: NOW_DATE.getFullYear(),
+        viewMonth: NOW_DATE.getMonth(),
+        todayStr: NOW_STR,
+        selectedDate: NOW_STR,
         showLunar: true,
         onlyImportant: false,
         activeHolidays: { TW: true, JP: false, US: false, KR: false },
@@ -1740,11 +1742,13 @@
       let appState = loadState();
 
       function loadState() {
+        const realToday = fmtDate(new Date());
         try {
           const raw = safeGetItem(STORAGE_KEY);
           if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
           const parsed = JSON.parse(raw);
           const merged = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+          merged.todayStr = realToday;
           merged.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
           merged.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
           if (!merged.sync.gasUrl) {
@@ -2053,6 +2057,7 @@
       }
 
       function renderCalendar() {
+        appState.todayStr = fmtDate(new Date());
         const titleBtn = document.getElementById('btnMonthTitle');
         if (titleBtn) {
           titleBtn.textContent = appState.viewYear + '年 ' + (appState.viewMonth + 1) + '月';
@@ -3294,6 +3299,7 @@
         if (!raw) return showToast('請先貼上同步代碼');
         try {
           appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
+          appState.todayStr = fmtDate(new Date());
           saveState();
           applyAppearance();
           renderGroupFilterOptions();
@@ -3360,7 +3366,7 @@
       document.getElementById('pickerMonthsGrid').addEventListener('click', function (e) {
         const b = e.target.closest('[data-pm]');
         if (!b) return;
-        appState.viewYear = Number(document.getElementById('pickerYear').value) || 2026;
+        appState.viewYear = Number(document.getElementById('pickerYear').value) || new Date().getFullYear();
         appState.viewMonth = Number(b.getAttribute('data-pm'));
         saveState();
         renderCalendar();
@@ -3385,13 +3391,15 @@
       document.getElementById('btnQuickSync').addEventListener('click', function () { runGoogleSync(false); });
 
       document.getElementById('navToday').addEventListener('click', function () {
-        const t = parseDate(appState.todayStr);
+        const t = new Date();
+        const ts = fmtDate(t);
+        appState.todayStr = ts;
         appState.viewYear = t.getFullYear();
         appState.viewMonth = t.getMonth();
-        appState.selectedDate = appState.todayStr;
+        appState.selectedDate = ts;
         saveState();
         renderCalendar();
-        showToast('已跳回今天 (2026/12/17)');
+        showToast('已跳回今天 (' + t.getFullYear() + '/' + (t.getMonth() + 1) + '/' + t.getDate() + ')');
       });
       document.getElementById('navCalendars').addEventListener('click', function () {
         document.getElementById('chkShowLunar').checked = !!appState.showLunar;
