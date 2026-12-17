@@ -394,6 +394,13 @@
       visibility: hidden;
       pointer-events: none;
       box-shadow: none;
+      height: auto;
+      min-height: 0;
+      margin: 0;
+    }
+    .week-span-overlay > .ev-span-bar {
+      align-self: start;
+      margin: 0;
     }
     .ev-span-bar.ev-italic { font-style: italic; }
     .ev-span-bar.ev-done { text-decoration: line-through; opacity: 0.65; }
@@ -1221,7 +1228,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.4</span>
+          小羊行事曆 <span id="appVersionText">v1.1.5</span>
         </div>
       </div>
     </div>
@@ -1257,7 +1264,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.4';
+      const APP_VERSION = 'v1.1.5';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
