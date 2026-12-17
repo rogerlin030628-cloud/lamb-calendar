@@ -242,33 +242,51 @@
     .calendar-grid {
       position: relative;
       z-index: 1;
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      grid-auto-rows: minmax(92px, 1fr);
+      display: flex;
+      flex-direction: column;
       min-height: 100%;
       width: 100%;
       transition: transform 0.2s ease, opacity 0.2s ease;
     }
-    .cal-cell {
-      border-right: 1px solid var(--grid-border);
-      border-bottom: 1px solid var(--grid-border);
-      padding: var(--cell-pad);
+    .cal-week-row {
+      position: relative;
+      flex: 1 0 auto;
+      min-height: 92px;
       display: flex;
       flex-direction: column;
-      min-width: 0;
-      overflow: hidden;
+      border-bottom: 1px solid var(--grid-border);
+    }
+    .week-days-bg {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      z-index: 0;
+    }
+    .cal-cell-bg {
+      border-right: 1px solid var(--grid-border);
       cursor: pointer;
-      position: relative;
       background: transparent;
     }
-    .cal-cell.other-month { opacity: 0.48; }
-    .cal-cell.today-cell { background-color: var(--today-bg); }
-    .cal-cell.selected-cell {
+    .cal-cell-bg:last-child { border-right: none; }
+    .cal-cell-bg.today-cell { background-color: var(--today-bg); }
+    .cal-cell-bg.selected-cell {
       outline: 2px solid #2563EB;
       outline-offset: -2px;
-      z-index: 2;
+      z-index: 1;
     }
-
+    .week-heads {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      pointer-events: none;
+    }
+    .cal-head-col {
+      padding: var(--cell-pad) var(--cell-pad) 0 var(--cell-pad);
+      min-width: 0;
+    }
+    .cal-head-col.other-month { opacity: 0.48; }
     .cell-head {
       display: flex;
       align-items: baseline;
@@ -313,21 +331,68 @@
       border-radius: 3px;
     }
 
-    .cell-events {
+    /* Spanning all-day & multi-day events */
+    .week-span-layer {
+      position: relative;
+      z-index: 3;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-auto-flow: dense;
+      row-gap: var(--ev-gap);
+      column-gap: 1px;
+      padding: 1px 1px;
+      pointer-events: none;
+    }
+    .ev-span-bar {
+      pointer-events: auto;
+      font-size: var(--event-font-size);
+      line-height: var(--event-line-height);
+      padding: var(--ev-pad-y) 3px;
+      border-radius: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: clip;
+      text-align: center;
+      color: #FFFFFF;
+      font-weight: 700;
+      cursor: pointer;
+      display: block;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.08);
+    }
+    .ev-span-bar.ev-italic { font-style: italic; }
+    .ev-span-bar.ev-done { text-decoration: line-through; opacity: 0.65; }
+    .ev-span-bar.ev-important {
+      box-shadow: inset 0 0 0 1px #FDE047, 0 1px 2px rgba(0,0,0,0.16);
+    }
+    .ev-span-bar.span-cont-left { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+    .ev-span-bar.span-cont-right { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+    /* Single-day timed events row */
+    .week-timed-layer {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      pointer-events: none;
+    }
+    .cal-timed-col {
+      padding: 1px var(--cell-pad) var(--cell-pad) var(--cell-pad);
       display: flex;
       flex-direction: column;
       gap: var(--ev-gap);
       min-width: 0;
-      flex: 1;
     }
+    .cal-timed-col.other-month { opacity: 0.48; }
     .ev-item {
+      pointer-events: auto;
       font-size: var(--event-font-size);
       line-height: var(--event-line-height);
       padding: var(--ev-pad-y) var(--ev-pad-x);
       border-radius: 2px;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
+      text-overflow: clip;
       cursor: pointer;
       display: block;
     }
@@ -626,7 +691,7 @@
     .tab-row { display: flex; gap: 4px; flex-wrap: wrap; }
 
     @media (min-width: 768px) {
-      .calendar-grid { grid-auto-rows: minmax(112px, 1fr); }
+      .cal-week-row { min-height: 112px; }
       .solar-num { font-size: 14px; }
       .lunar-txt { font-size: 10px; }
     }
@@ -773,7 +838,7 @@
         <div class="card" style="display:flex; flex-direction:column; gap:8px;">
           <label style="display:flex; align-items:center; gap:6px; font-weight:700; cursor:pointer;">
             <input id="evAllDay" type="checkbox" style="width:16px;height:16px;accent-color:#2563EB;" />
-            <span>全天行程</span>
+            <span>全天行程（跨欄置中反白）</span>
           </label>
           <div class="field-row">
             <span class="field-label" style="min-width:24px;">從</span>
@@ -784,6 +849,34 @@
             <span class="field-label" style="min-width:24px;">到</span>
             <input id="evEndDate" type="date" class="input" style="flex:1;" required />
             <button id="btnEndTime" type="button" class="btn btn-gray" style="min-width:86px;">上午10:00</button>
+          </div>
+        </div>
+
+        <!-- Repeat Settings -->
+        <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+          <div class="field-row">
+            <span class="field-label">🔁 重複</span>
+            <select id="evRepeat" class="select" style="flex:1;">
+              <option value="none">不重複</option>
+              <option value="daily">每天</option>
+              <option value="weekdays">每週一至五（工作日）</option>
+              <option value="weekly">每週（同星期幾）</option>
+              <option value="biweekly">每兩週</option>
+              <option value="monthly">每月（同日期）</option>
+              <option value="yearly">每年（同月日）</option>
+            </select>
+          </div>
+          <div id="evRepeatOptions" style="display:none; flex-direction:column; gap:6px;">
+            <div class="field-row">
+              <span class="field-label" style="font-weight:600;">間隔</span>
+              <input id="evRepeatInterval" type="number" min="1" max="30" value="1" class="input" style="width:68px;" />
+              <span id="evRepeatUnitLbl" style="font-size:12px; color:#4B5563;">次</span>
+            </div>
+            <div class="field-row">
+              <span class="field-label" style="font-weight:600;">結束於</span>
+              <input id="evRepeatUntil" type="date" class="input" style="flex:1;" />
+              <span style="font-size:10.5px; color:#6B7280; white-space:nowrap;">選填</span>
+            </div>
           </div>
         </div>
 
@@ -923,7 +1016,7 @@
         </label>
         <div class="card" style="background:#EFF6FF; border-color:#BFDBFE; display:flex; align-items:center; justify-content:space-between; gap:8px;">
           <div style="font-size:11px; color:#1E40AF;">
-            <b>Nager.Date 真實假日 API</b>（離線/沙盒自動啟用內建 2026～2027 真實假日）
+            <b>2026～2027 真實假日</b>（台灣依人事行政總處完整清單，含小年夜、教師節、光復節、行憲紀念日與補假）
           </div>
           <button id="btnFetchAllHolidays" type="button" class="btn btn-primary btn-sm">⬇ 立即抓取</button>
         </div>
@@ -1154,6 +1247,16 @@
       function parseDate(str) {
         const p = (str || '2026-12-17').split('-');
         return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      }
+      function diffDays(aStr, bStr) {
+        const a = parseDate(aStr);
+        const b = parseDate(bStr);
+        return Math.round((b.getTime() - a.getTime()) / 86400000);
+      }
+      function addDaysStr(str, days) {
+        const d = parseDate(str);
+        d.setDate(d.getDate() + days);
+        return fmtDate(d);
       }
       function formatTime12(hhmm) {
         const parts = (hhmm || '09:00').split(':');
@@ -1427,19 +1530,59 @@
         loose:   { cellPad: '3px', evGap: '3px', evPadY: '2px', evPadX: '3px', lh: '1.38' }
       };
 
-      /* ================= Built-in Real Holidays Fallback ================= */
+      /* ================= Built-in Real Holidays (2026-2027) ================= */
       const GOV_HOLIDAYS = {
         TW: {
           name: '台灣政府國定假日', flag: '🇹🇼',
           events: [
-            { title: '元旦', start: '2026-01-01' }, { title: '除夕', start: '2026-02-16' },
-            { title: '春節初一', start: '2026-02-17' }, { title: '春節初二', start: '2026-02-18' },
-            { title: '春節初三', start: '2026-02-19' }, { title: '和平紀念日', start: '2026-02-28' },
-            { title: '兒童節', start: '2026-04-04' }, { title: '清明節', start: '2026-04-05' },
-            { title: '勞動節', start: '2026-05-01' }, { title: '端午節', start: '2026-06-19' },
-            { title: '中秋節', start: '2026-09-25' }, { title: '國慶日', start: '2026-10-10' },
-            { title: '行憲紀念日', start: '2026-12-25' }, { title: '元旦', start: '2027-01-01' },
-            { title: '除夕', start: '2027-02-05' }, { title: '春節初一', start: '2027-02-06' }
+            // 2026 (民國115年) 人事行政總處辦公日曆表
+            { title: '元旦', start: '2026-01-01' },
+            { title: '小年夜', start: '2026-02-15' },
+            { title: '除夕', start: '2026-02-16' },
+            { title: '春節初一', start: '2026-02-17' },
+            { title: '春節初二', start: '2026-02-18' },
+            { title: '春節初三', start: '2026-02-19' },
+            { title: '春節補假', start: '2026-02-20' },
+            { title: '228補假', start: '2026-02-27' },
+            { title: '和平紀念日', start: '2026-02-28' },
+            { title: '兒童節補假', start: '2026-04-03' },
+            { title: '兒童節', start: '2026-04-04' },
+            { title: '清明節', start: '2026-04-05' },
+            { title: '清明節補假', start: '2026-04-06' },
+            { title: '勞動節', start: '2026-05-01' },
+            { title: '端午節', start: '2026-06-19' },
+            { title: '中秋節', start: '2026-09-25' },
+            { title: '教師節', start: '2026-09-28' },
+            { title: '國慶日補假', start: '2026-10-09' },
+            { title: '國慶日', start: '2026-10-10' },
+            { title: '臺灣光復節', start: '2026-10-25' },
+            { title: '光復節補假', start: '2026-10-26' },
+            { title: '行憲紀念日', start: '2026-12-25' },
+            // 2027 (民國116年) 人事行政總處辦公日曆表
+            { title: '元旦', start: '2027-01-01' },
+            { title: '小年夜', start: '2027-02-04' },
+            { title: '除夕', start: '2027-02-05' },
+            { title: '春節初一', start: '2027-02-06' },
+            { title: '春節初二', start: '2027-02-07' },
+            { title: '春節初三', start: '2027-02-08' },
+            { title: '春節補假', start: '2027-02-09' },
+            { title: '春節補假', start: '2027-02-10' },
+            { title: '和平紀念日', start: '2027-02-28' },
+            { title: '228補假', start: '2027-03-01' },
+            { title: '兒童節', start: '2027-04-04' },
+            { title: '清明節', start: '2027-04-05' },
+            { title: '兒童節補假', start: '2027-04-06' },
+            { title: '勞動節補假', start: '2027-04-30' },
+            { title: '勞動節', start: '2027-05-01' },
+            { title: '端午節', start: '2027-06-09' },
+            { title: '中秋節', start: '2027-09-15' },
+            { title: '教師節', start: '2027-09-28' },
+            { title: '國慶日', start: '2027-10-10' },
+            { title: '國慶日補假', start: '2027-10-11' },
+            { title: '臺灣光復節', start: '2027-10-25' },
+            { title: '行憲補假', start: '2027-12-24' },
+            { title: '行憲紀念日', start: '2027-12-25' },
+            { title: '元旦補假', start: '2027-12-31' }
           ]
         },
         JP: {
@@ -1501,9 +1644,9 @@
         },
         events: [
           { id: 'ev1', title: '感恩節PSRP第一梯', startDate: '2026-12-02', endDate: '2026-12-03', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_family', isImportant: false, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
-          { id: 'ev2', title: '繳手機費', startDate: '2026-12-02', endDate: '2026-12-02', allDay: true, startTime: '09:00', endTime: '10:00', groupId: 'grp_finance', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: false, stickerId: 'st_money' },
+          { id: 'ev2', title: '繳手機費', startDate: '2026-12-02', endDate: '2026-12-02', allDay: true, startTime: '09:00', endTime: '10:00', groupId: 'grp_finance', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: false, stickerId: 'st_money', repeat: 'monthly', repeatInterval: 1 },
           { id: 'ev3', title: '感恩節PSRP第二梯', startDate: '2026-12-04', endDate: '2026-12-05', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_family', isImportant: false, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
-          { id: 'ev4', title: '週中成全聚會', startDate: '2026-12-10', endDate: '2026-12-10', allDay: false, startTime: '19:30', endTime: '21:00', groupId: 'grp_church', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: '' },
+          { id: 'ev4', title: '週中成全聚會', startDate: '2026-12-10', endDate: '2026-12-10', allDay: false, startTime: '19:30', endTime: '21:00', groupId: 'grp_church', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: '', repeat: 'weekly', repeatInterval: 1 },
           { id: 'ev5', title: '北市年終長老聚會', startDate: '2026-12-11', endDate: '2026-12-12', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_church', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
           { id: 'ev6', title: '志勳皮膚科回診', startDate: '2026-12-16', endDate: '2026-12-16', allDay: false, startTime: '14:00', endTime: '15:30', groupId: 'grp_family', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: 'st_hosp' },
           { id: 'ev7', title: '線上午興', startDate: '2026-12-17', endDate: '2026-12-17', allDay: false, startTime: '12:15', endTime: '12:45', groupId: 'grp_church', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: false, stickerId: 'st_sheep' },
@@ -1511,7 +1654,6 @@
           { id: 'ev9', title: '大韓航空 KE12 飛往洛杉磯', startDate: '2026-12-19', endDate: '2026-12-20', allDay: false, startTime: '13:25', endTime: '08:40', groupId: 'grp_travel', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: 'st_plane' },
           { id: 'ev10', title: '美國冬季訓練', startDate: '2026-12-21', endDate: '2026-12-26', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_church', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
           { id: 'ev11', title: '繳台新帳單', startDate: '2026-12-22', endDate: '2026-12-22', allDay: true, startTime: '09:00', endTime: '10:00', groupId: 'grp_finance', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: 'st_bill' },
-          { id: 'ev12', title: '行憲紀念日', startDate: '2026-12-25', endDate: '2026-12-25', allDay: true, startTime: '00:00', endTime: '23:59', groupId: 'grp_family', layer: 'TW', isImportant: false, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
           { id: 'ev13', title: '家庭時光', startDate: '2026-12-27', endDate: '2026-12-27', allDay: false, startTime: '18:00', endTime: '20:30', groupId: 'grp_family', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: 'st_heart' }
         ],
         appearance: {
@@ -1702,6 +1844,120 @@
         });
       });
 
+      /* ================= Recurring Event Expansion ================= */
+      function expandRecurringEventsForRange(rangeStartStr, rangeEndStr) {
+        const searchEl = document.getElementById('searchInput');
+        const grpEl = document.getElementById('groupFilterSelect');
+        const kw = searchEl ? searchEl.value.trim().toLowerCase() : '';
+        const grp = grpEl ? grpEl.value : 'ALL';
+        const out = [];
+
+        appState.events.forEach(function (ev) {
+          if (ev.layer && !appState.activeHolidays[ev.layer]) return;
+          if (!ev.layer && !isGroupVisible(ev.groupId)) return;
+          if (appState.onlyImportant && !ev.isImportant) return;
+          if (grp !== 'ALL' && ev.groupId !== grp) return;
+          if (kw && (ev.title || '').toLowerCase().indexOf(kw) === -1) return;
+
+          const baseStart = ev.startDate;
+          const baseEnd = ev.endDate || baseStart;
+          const durDays = Math.max(0, diffDays(baseStart, baseEnd));
+          const rep = ev.repeat || 'none';
+          const interval = Math.max(1, parseInt(ev.repeatInterval, 10) || 1);
+          const until = ev.repeatUntil || '';
+
+          if (rep === 'none') {
+            if (baseEnd >= rangeStartStr && baseStart <= rangeEndStr) {
+              out.push(Object.assign({}, ev, { _baseId: ev.id, _occStart: baseStart, _occEnd: baseEnd }));
+            }
+            return;
+          }
+
+          // Generate occurrences within [rangeStartStr, rangeEndStr]
+          const limitEnd = (until && until < rangeEndStr) ? until : rangeEndStr;
+          const startD = parseDate(baseStart);
+          let safety = 0;
+
+          if (rep === 'daily') {
+            const diff = diffDays(baseStart, rangeStartStr);
+            const firstIdx = diff > 0 ? Math.max(0, Math.floor((diff - durDays) / interval)) : 0;
+            for (let k = firstIdx; safety < 200; k++, safety++) {
+              const occS = addDaysStr(baseStart, k * interval);
+              if (occS > limitEnd) break;
+              const occE = addDaysStr(occS, durDays);
+              if (occE >= rangeStartStr && occS <= rangeEndStr) {
+                out.push(Object.assign({}, ev, { _baseId: ev.id, _occStart: occS, _occEnd: occE }));
+              }
+            }
+          } else if (rep === 'weekdays') {
+            const scanStart = baseStart > rangeStartStr ? baseStart : rangeStartStr;
+            let cur = scanStart;
+            while (cur <= limitEnd && safety < 120) {
+              const dow = parseDate(cur).getDay();
+              if (dow >= 1 && dow <= 5) {
+                const occE = addDaysStr(cur, durDays);
+                if (occE >= rangeStartStr && cur <= rangeEndStr) {
+                  out.push(Object.assign({}, ev, { _baseId: ev.id, _occStart: cur, _occEnd: occE }));
+                }
+              }
+              cur = addDaysStr(cur, 1);
+              safety++;
+            }
+          } else if (rep === 'weekly' || rep === 'biweekly') {
+            const stepDays = (rep === 'biweekly' ? 14 : 7) * interval;
+            const diff = diffDays(baseStart, rangeStartStr);
+            const firstIdx = diff > 0 ? Math.max(0, Math.floor((diff - durDays) / stepDays)) : 0;
+            for (let k = firstIdx; safety < 100; k++, safety++) {
+              const occS = addDaysStr(baseStart, k * stepDays);
+              if (occS > limitEnd) break;
+              const occE = addDaysStr(occS, durDays);
+              if (occE >= rangeStartStr && occS <= rangeEndStr) {
+                out.push(Object.assign({}, ev, { _baseId: ev.id, _occStart: occS, _occEnd: occE }));
+              }
+            }
+          } else if (rep === 'monthly') {
+            const baseDay = startD.getDate();
+            let curY = startD.getFullYear();
+            let curM = startD.getMonth();
+            while (safety < 300) {
+              const maxDay = new Date(curY, curM + 1, 0).getDate();
+              const occD = new Date(curY, curM, Math.min(baseDay, maxDay));
+              const occS = fmtDate(occD);
+              if (occS > limitEnd) break;
+              const occE = addDaysStr(occS, durDays);
+              if (occS >= baseStart && occE >= rangeStartStr && occS <= rangeEndStr) {
+                out.push(Object.assign({}, ev, { _baseId: ev.id, _occStart: occS, _occEnd: occE }));
+              }
+              curM += interval;
+              while (curM > 11) { curM -= 12; curY++; }
+              safety++;
+            }
+          } else if (rep === 'yearly') {
+            const baseM = startD.getMonth();
+            const baseDay = startD.getDate();
+            let curY = startD.getFullYear();
+            while (safety < 80) {
+              const maxDay = new Date(curY, baseM + 1, 0).getDate();
+              const occD = new Date(curY, baseM, Math.min(baseDay, maxDay));
+              const occS = fmtDate(occD);
+              if (occS > limitEnd) break;
+              const occE = addDaysStr(occS, durDays);
+              if (occS >= baseStart && occE >= rangeStartStr && occS <= rangeEndStr) {
+                out.push(Object.assign({}, ev, { _baseId: ev.id, _occStart: occS, _occEnd: occE }));
+              }
+              curY += interval;
+              safety++;
+            }
+          }
+        });
+
+        return out;
+      }
+
+      function isSpanEvent(ev) {
+        return !!ev.allDay || (ev._occEnd > ev._occStart) || ((ev.endDate || ev.startDate) > ev.startDate) || !!ev.layer;
+      }
+
       /* ================= Calendar Render & Month Shift ================= */
       function shiftMonth(delta) {
         const grid = document.getElementById('calendarGrid');
@@ -1731,21 +1987,9 @@
       }
 
       function getFilteredEventsForDate(dateStr) {
-        const searchEl = document.getElementById('searchInput');
-        const grpEl = document.getElementById('groupFilterSelect');
-        const kw = searchEl ? searchEl.value.trim().toLowerCase() : '';
-        const grp = grpEl ? grpEl.value : 'ALL';
-
-        return appState.events.filter(function (ev) {
-          if (ev.layer && !appState.activeHolidays[ev.layer]) return false;
-          if (!ev.layer && !isGroupVisible(ev.groupId)) return false;
-          if (appState.onlyImportant && !ev.isImportant) return false;
-          if (grp !== 'ALL' && ev.groupId !== grp) return false;
-          if (kw && (ev.title || '').toLowerCase().indexOf(kw) === -1) return false;
-          const sd = ev.startDate;
-          const ed = ev.endDate || ev.startDate;
-          return dateStr >= sd && dateStr <= ed;
-        }).sort(function (a, b) {
+        return expandRecurringEventsForRange(dateStr, dateStr).sort(function (a, b) {
+          const aSpan = isSpanEvent(a), bSpan = isSpanEvent(b);
+          if (aSpan !== bSpan) return aSpan ? -1 : 1;
           if (!!a.isImportant !== !!b.isImportant) return a.isImportant ? -1 : 1;
           if (!!a.isFramed !== !!b.isFramed) return a.isFramed ? -1 : 1;
           return (a.startTime || '').localeCompare(b.startTime || '');
@@ -1764,56 +2008,121 @@
         const month = appState.viewMonth;
         const firstDay = new Date(year, month, 1);
         const startOffset = firstDay.getDay();
-        const startDate = new Date(year, month, 1 - startOffset);
+        const gridStart = new Date(year, month, 1 - startOffset);
+        const gridEnd = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + 41);
+
+        const allOccs = expandRecurringEventsForRange(fmtDate(gridStart), fmtDate(gridEnd));
+        const fcEv = (appState.appearance && appState.appearance.fontCustom) || {};
 
         let html = '';
-        for (let i = 0; i < 42; i++) {
-          const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
-          const ds = fmtDate(d);
-          const dow = d.getDay();
-          const isOther = d.getMonth() !== month;
-          const isToday = ds === appState.todayStr;
-          const isSel = ds === appState.selectedDate;
+        for (let w = 0; w < 6; w++) {
+          const weekDates = [];
+          for (let c = 0; c < 7; c++) {
+            const d = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + w * 7 + c);
+            weekDates.push({ d: d, ds: fmtDate(d), dow: d.getDay(), isOther: d.getMonth() !== month });
+          }
+          const weekStartStr = weekDates[0].ds;
+          const weekEndStr = weekDates[6].ds;
 
-          const lunar = appState.showLunar ? getLunarDisplay(ds) : { text: '', cls: '' };
-          const stIds = (appState.dayStickers && appState.dayStickers[ds]) || [];
-          const stickersHtml = stIds.map(function (id) {
-            const st = getStickerObj(id);
-            if (!st) return '';
-            return st.img
-              ? '<img class="sticker-img" src="' + st.img + '" alt="" />'
-              : '<span class="sticker-badge">' + st.emoji + '</span>';
+          // Background cells (clickable for day detail)
+          const bgHtml = weekDates.map(function (wd) {
+            const isToday = wd.ds === appState.todayStr;
+            const isSel = wd.ds === appState.selectedDate;
+            return '<div class="cal-cell-bg' +
+              (isToday ? ' today-cell' : '') +
+              (isSel ? ' selected-cell' : '') +
+              '" data-date="' + wd.ds + '"></div>';
           }).join('');
 
-          const dayEvents = getFilteredEventsForDate(ds);
-          const fcEv = (appState.appearance && appState.appearance.fontCustom) || {};
-          const evsHtml = dayEvents.map(function (ev) {
-            const color = (fcEv.eventOverride && fcEv.eventColor) ? fcEv.eventColor : getGroupColor(ev.groupId);
+          // Date header + lunar + stickers
+          const headsHtml = weekDates.map(function (wd) {
+            const lunar = appState.showLunar ? getLunarDisplay(wd.ds) : { text: '', cls: '' };
+            const stIds = (appState.dayStickers && appState.dayStickers[wd.ds]) || [];
+            const stickersHtml = stIds.map(function (id) {
+              const st = getStickerObj(id);
+              if (!st) return '';
+              return st.img
+                ? '<img class="sticker-img" src="' + st.img + '" alt="" />'
+                : '<span class="sticker-badge">' + st.emoji + '</span>';
+            }).join('');
+            return '<div class="cal-head-col' + (wd.isOther ? ' other-month' : '') + '">' +
+              '<div class="cell-head">' +
+                '<span class="solar-num ' + (wd.dow === 0 ? 'sun' : wd.dow === 6 ? 'sat' : '') + '">' + wd.d.getDate() + '</span>' +
+                (lunar.text ? '<span class="lunar-txt ' + lunar.cls + '">' + lunar.text + '</span>' : '') +
+              '</div>' +
+              (stickersHtml ? '<div class="cell-stickers">' + stickersHtml + '</div>' : '') +
+            '</div>';
+          }).join('');
+
+          // Spanning all-day & multi-day events for this week (centered & inverted)
+          const weekSpans = allOccs.filter(function (ev) {
+            return isSpanEvent(ev) && ev._occEnd >= weekStartStr && ev._occStart <= weekEndStr;
+          }).sort(function (a, b) {
+            const aMulti = a._occEnd > a._occStart ? 1 : 0;
+            const bMulti = b._occEnd > b._occStart ? 1 : 0;
+            if (aMulti !== bMulti) return bMulti - aMulti;
+            if (!!a.isImportant !== !!b.isImportant) return a.isImportant ? -1 : 1;
+            const lenA = diffDays(a._occStart, a._occEnd);
+            const lenB = diffDays(b._occStart, b._occEnd);
+            if (lenA !== lenB) return lenB - lenA;
+            return a._occStart.localeCompare(b._occStart);
+          });
+
+          const spansHtml = weekSpans.map(function (ev) {
+            const sStr = ev._occStart < weekStartStr ? weekStartStr : ev._occStart;
+            const eStr = ev._occEnd > weekEndStr ? weekEndStr : ev._occEnd;
+            const startCol = Math.max(0, diffDays(weekStartStr, sStr)) + 1;
+            const colSpan = Math.max(1, diffDays(sStr, eStr) + 1);
+            const contL = ev._occStart < weekStartStr;
+            const contR = ev._occEnd > weekEndStr;
+            const bgColor = (fcEv.eventOverride && fcEv.eventColor)
+              ? fcEv.eventColor
+              : (ev.layer ? '#DC2626' : getGroupColor(ev.groupId));
             const cls = [
-              'ev-item',
-              ev.isBold ? 'ev-bold' : '',
+              'ev-span-bar',
               ev.isItalic ? 'ev-italic' : '',
               ev.isDone ? 'ev-done' : '',
               ev.isImportant ? 'ev-important' : '',
-              ev.isFramed ? 'ev-framed' : ''
+              contL ? 'span-cont-left' : '',
+              contR ? 'span-cont-right' : ''
             ].filter(Boolean).join(' ');
             const prefix = ev.isImportant ? '★' : '';
-            return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev.id) + '" style="color:' + color + ';">' +
+            return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="grid-column:' + startCol + ' / span ' + colSpan + '; background-color:' + bgColor + ';">' +
               prefix + escapeHtml(ev.title) +
             '</div>';
           }).join('');
 
-          html += '<div class="cal-cell' +
-            (isOther ? ' other-month' : '') +
-            (isToday ? ' today-cell' : '') +
-            (isSel ? ' selected-cell' : '') +
-            '" data-date="' + ds + '">' +
-            '<div class="cell-head">' +
-              '<span class="solar-num ' + (dow === 0 ? 'sun' : dow === 6 ? 'sat' : '') + '">' + d.getDate() + '</span>' +
-              (lunar.text ? '<span class="lunar-txt ' + lunar.cls + '">' + lunar.text + '</span>' : '') +
-            '</div>' +
-            (stickersHtml ? '<div class="cell-stickers">' + stickersHtml + '</div>' : '') +
-            '<div class="cell-events">' + evsHtml + '</div>' +
+          // Single-day timed events
+          const timedColsHtml = weekDates.map(function (wd) {
+            const dayTimed = allOccs.filter(function (ev) {
+              return !isSpanEvent(ev) && ev._occStart === wd.ds;
+            }).sort(function (a, b) {
+              if (!!a.isImportant !== !!b.isImportant) return a.isImportant ? -1 : 1;
+              return (a.startTime || '').localeCompare(b.startTime || '');
+            });
+            const evsHtml = dayTimed.map(function (ev) {
+              const color = (fcEv.eventOverride && fcEv.eventColor) ? fcEv.eventColor : getGroupColor(ev.groupId);
+              const cls = [
+                'ev-item',
+                ev.isBold ? 'ev-bold' : '',
+                ev.isItalic ? 'ev-italic' : '',
+                ev.isDone ? 'ev-done' : '',
+                ev.isImportant ? 'ev-important' : '',
+                ev.isFramed ? 'ev-framed' : ''
+              ].filter(Boolean).join(' ');
+              const prefix = ev.isImportant ? '★' : '';
+              return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="color:' + color + ';">' +
+                prefix + escapeHtml(ev.title) +
+              '</div>';
+            }).join('');
+            return '<div class="cal-timed-col' + (wd.isOther ? ' other-month' : '') + '">' + evsHtml + '</div>';
+          }).join('');
+
+          html += '<div class="cal-week-row">' +
+            '<div class="week-days-bg">' + bgHtml + '</div>' +
+            '<div class="week-heads">' + headsHtml + '</div>' +
+            (spansHtml ? '<div class="week-span-layer">' + spansHtml + '</div>' : '') +
+            '<div class="week-timed-layer">' + timedColsHtml + '</div>' +
           '</div>';
         }
         grid.innerHTML = html;
@@ -1896,11 +2205,13 @@
           listEl.innerHTML = '<div style="color:#6B7280; font-size:12px; padding:8px 0;">當日尚無行程</div>';
         } else {
           listEl.innerHTML = evs.map(function (ev) {
-            const color = getGroupColor(ev.groupId);
+            const color = ev.layer ? '#DC2626' : getGroupColor(ev.groupId);
             const timeTxt = ev.allDay ? '全天' : (formatTime12(ev.startTime) + ' ~ ' + formatTime12(ev.endTime));
-            return '<div class="card" data-detail-ev="' + escapeHtml(ev.id) + '" style="cursor:pointer; border-left:4px solid ' + color + ';">' +
+            const repLabels = { daily: '每天重複', weekdays: '工作日重複', weekly: '每週重複', biweekly: '每兩週重複', monthly: '每月重複', yearly: '每年重複' };
+            const repTxt = (ev.repeat && ev.repeat !== 'none') ? (' · ' + (repLabels[ev.repeat] || '重複')) : '';
+            return '<div class="card" data-detail-ev="' + escapeHtml(ev._baseId || ev.id) + '" style="cursor:pointer; border-left:4px solid ' + color + ';">' +
               '<div style="font-weight:700; color:' + color + ';">' + (ev.isImportant ? '★ ' : '') + escapeHtml(ev.title) + '</div>' +
-              '<div style="font-size:11px; color:#6B7280;">' + timeTxt + (ev.location ? ' · ' + escapeHtml(ev.location) : '') + '</div>' +
+              '<div style="font-size:11px; color:#6B7280;">' + timeTxt + repTxt + (ev.location ? ' · ' + escapeHtml(ev.location) : '') + '</div>' +
             '</div>';
           }).join('');
         }
@@ -1955,6 +2266,16 @@
         }
       }
 
+      function syncRepeatUI() {
+        const rep = document.getElementById('evRepeat').value;
+        const box = document.getElementById('evRepeatOptions');
+        const unit = document.getElementById('evRepeatUnitLbl');
+        box.style.display = rep === 'none' ? 'none' : 'flex';
+        const unitMap = { daily: '天', weekdays: '天（固定工作日）', weekly: '週', biweekly: '×2 週', monthly: '個月', yearly: '年' };
+        unit.textContent = unitMap[rep] || '次';
+        document.getElementById('evRepeatInterval').disabled = (rep === 'weekdays');
+      }
+
       function syncStylePills() {
         document.getElementById('btnToggleBold').classList.toggle('active', !!formState.isBold);
         document.getElementById('btnToggleItalic').classList.toggle('active', !!formState.isItalic);
@@ -1980,6 +2301,9 @@
         document.getElementById('evAllDay').checked = isEdit ? !!evObj.allDay : false;
         document.getElementById('evStartDate').value = isEdit ? evObj.startDate : (defaultDate || appState.selectedDate);
         document.getElementById('evEndDate').value = isEdit ? (evObj.endDate || evObj.startDate) : (defaultDate || appState.selectedDate);
+        document.getElementById('evRepeat').value = isEdit ? (evObj.repeat || 'none') : 'none';
+        document.getElementById('evRepeatInterval').value = isEdit ? (evObj.repeatInterval || 1) : 1;
+        document.getElementById('evRepeatUntil').value = isEdit ? (evObj.repeatUntil || '') : '';
         document.getElementById('evSticker').value = isEdit ? (evObj.stickerId || '') : '';
         document.getElementById('evLocation').value = isEdit ? (evObj.location || '') : '';
         document.getElementById('evNotes').value = isEdit ? (evObj.notes || '') : '';
@@ -1992,10 +2316,12 @@
           startTime: isEdit && evObj.startTime ? evObj.startTime : '09:00',
           endTime: isEdit && evObj.endTime ? evObj.endTime : '10:00'
         };
+        syncRepeatUI();
         syncStylePills();
         openModal('eventFormModal');
       }
 
+      document.getElementById('evRepeat').addEventListener('change', syncRepeatUI);
       document.getElementById('evAllDay').addEventListener('change', syncStylePills);
       document.getElementById('btnToggleBold').addEventListener('click', function () {
         formState.isBold = !formState.isBold;
@@ -2030,6 +2356,9 @@
           endDate: ed,
           startTime: formState.startTime,
           endTime: formState.endTime,
+          repeat: document.getElementById('evRepeat').value || 'none',
+          repeatInterval: Math.max(1, parseInt(document.getElementById('evRepeatInterval').value, 10) || 1),
+          repeatUntil: document.getElementById('evRepeatUntil').value || '',
           isBold: formState.isBold,
           isItalic: formState.isItalic,
           isFramed: formState.isFramed,
@@ -2426,8 +2755,9 @@
         document.getElementById('govHolidaysList').innerHTML = Object.keys(GOV_HOLIDAYS).map(function (code) {
           const pack = GOV_HOLIDAYS[code];
           const on = !!appState.activeHolidays[code];
+          const cnt = appState.events.filter(function (ev) { return ev.layer === code; }).length;
           return '<div class="card" style="display:flex;align-items:center;justify-content:space-between;">' +
-            '<span style="font-weight:700;">' + pack.flag + ' ' + pack.name + '</span>' +
+            '<span style="font-weight:700;">' + pack.flag + ' ' + pack.name + ' <span style="font-size:10px;color:#6B7280;">(' + cnt + '筆)</span></span>' +
             '<button type="button" data-toggle-hol="' + code + '" class="btn btn-sm ' + (on ? 'btn-success' : 'btn-primary') + '">' +
               (on ? '✓ 顯示中' : '套用') + '</button>' +
           '</div>';
@@ -2455,20 +2785,44 @@
         saveState();
         renderCalendar();
       }
+      function ensureDefaultHolidaysLoaded() {
+        Object.keys(GOV_HOLIDAYS).forEach(function (code) {
+          if (!appState.activeHolidays[code]) return;
+          const existing = appState.events.filter(function (ev) { return ev.layer === code; }).length;
+          const expected = GOV_HOLIDAYS[code].events.length;
+          if (existing < expected) {
+            applyHolidayData(code, GOV_HOLIDAYS[code].events);
+          }
+        });
+      }
       async function fetchHolidaysFor(code) {
         const pack = GOV_HOLIDAYS[code];
         const statusEl = document.getElementById('holidayStatus');
         statusEl.style.display = 'block';
         statusEl.style.color = '#1D4ED8';
-        statusEl.textContent = '正在連線抓取 ' + pack.flag + ' ' + pack.name + '...';
+        statusEl.textContent = '正在載入 ' + pack.flag + ' ' + pack.name + ' (2026～2027)...';
+        if (code === 'TW') {
+          applyHolidayData('TW', pack.events);
+          statusEl.style.color = '#065F46';
+          statusEl.textContent = '✓ 已載入 🇹🇼 人事行政總處 2026～2027 完整國定假日與補假 (' + pack.events.length + ' 筆)';
+          renderGovHolidaysList();
+          return;
+        }
         try {
-          const res = await fetch('https://date.nager.at/api/v3/PublicHolidays/2026/' + code);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          const data = await res.json();
-          const items = data.map(function (d) { return { title: d.localName || d.name, start: d.date }; });
+          const results = await Promise.all([2026, 2027].map(async function (yr) {
+            const res = await fetch('https://date.nager.at/api/v3/PublicHolidays/' + yr + '/' + code);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          }));
+          const items = [];
+          results.forEach(function (arr) {
+            (arr || []).forEach(function (d) {
+              items.push({ title: d.localName || d.name, start: d.date });
+            });
+          });
           applyHolidayData(code, items);
           statusEl.style.color = '#065F46';
-          statusEl.textContent = '✓ 已從 API 抓取 ' + pack.flag + ' ' + items.length + ' 筆真實假日';
+          statusEl.textContent = '✓ 已從 API 抓取 ' + pack.flag + ' 2026～2027 共 ' + items.length + ' 筆真實假日';
         } catch (err) {
           applyHolidayData(code, pack.events);
           statusEl.style.color = '#B45309';
@@ -2936,6 +3290,7 @@
       /* ================= Initial Boot ================= */
       const verEl = document.getElementById('appVersionText');
       if (verEl) verEl.textContent = APP_VERSION;
+      ensureDefaultHolidaysLoaded();
       applyAppearance();
       renderGroupFilterOptions();
       renderCalendar();
