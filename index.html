@@ -1524,7 +1524,7 @@
           fontCustom: {}
         },
         sync: {
-          gasUrl: '',
+          gasUrl: 'https://script.google.com/macros/s/AKfycbxwCmh4MTUbxKutZx5Oa5XyknCmS9Q80E4pSHf14PiroVFYkoUaxgY1RVW0f6bY62Hi/exec',
           clientId: '',
           firebaseUrl: '',
           firebaseId: '',
@@ -1552,6 +1552,9 @@
           const merged = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
           merged.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
           merged.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
+          if (!merged.sync.gasUrl) {
+            merged.sync.gasUrl = DEFAULT_STATE.sync.gasUrl;
+          }
           return merged;
         } catch (e) {
           return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1623,7 +1626,9 @@
       /* ================= Render Helpers ================= */
       function getGroupColor(groupId) {
         const g = appState.groups.find(function (x) { return x.id === groupId; });
-        return g ? g.color : '#374151';
+        if (!g) return '#374151';
+        if (g.useGoogleColor && g.googleColor) return g.googleColor;
+        return g.customColor || g.color || '#374151';
       }
       function isGroupVisible(groupId) {
         const g = appState.groups.find(function (x) { return x.id === groupId; });
@@ -2142,10 +2147,11 @@
         if (!el) return;
         el.innerHTML = appState.groups.map(function (g, i) {
           const vis = g.visible !== false;
+          const activeColor = getGroupColor(g.id);
           return '<label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;padding:3px 2px;">' +
             '<span style="display:flex;align-items:center;gap:6px;">' +
-              '<input type="checkbox" data-cal-gvis="' + i + '"' + (vis ? ' checked' : '') + ' style="width:16px;height:16px;accent-color:' + g.color + ';" />' +
-              '<span style="width:10px;height:10px;border-radius:50%;background:' + g.color + ';display:inline-block;"></span>' +
+              '<input type="checkbox" data-cal-gvis="' + i + '"' + (vis ? ' checked' : '') + ' style="width:16px;height:16px;accent-color:' + activeColor + ';" />' +
+              '<span style="width:10px;height:10px;border-radius:50%;background:' + activeColor + ';display:inline-block;"></span>' +
               '<span style="font-size:12px;font-weight:600;' + (vis ? '' : 'opacity:0.45;text-decoration:line-through;') + '">' + escapeHtml(g.name) + '</span>' +
             '</span>' +
             '<span style="font-size:10px;color:#6B7280;">' + (g.googleId ? 'Google' : '本機') + '</span>' +
@@ -2156,9 +2162,14 @@
         document.getElementById('groupList').innerHTML = appState.groups.map(function (g, i) {
           const vis = g.visible !== false;
           const cnt = appState.events.filter(function (ev) { return !ev.layer && ev.groupId === g.id; }).length;
-          return '<div class="field-row" style="gap:6px;">' +
-            '<input type="checkbox" title="顯示/隱藏此群組" data-gvis="' + i + '"' + (vis ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:' + g.color + ';cursor:pointer;" />' +
-            '<input type="color" value="' + g.color + '" data-gcolor="' + i + '" style="width:32px;height:30px;border:none;cursor:pointer;" />' +
+          const activeColor = (g.useGoogleColor && g.googleColor) ? g.googleColor : (g.customColor || g.color || '#374151');
+          const colorModeBtn = g.googleId
+            ? '<button type="button" data-gcolormode="' + i + '" class="btn btn-sm ' + (g.useGoogleColor ? 'btn-primary' : 'btn-gray') + '" title="切換使用 Google 顏色或自訂顏色" style="padding:3px 6px;font-size:10px;white-space:nowrap;">' + (g.useGoogleColor ? 'G色' : '自訂') + '</button>'
+            : '';
+          return '<div class="field-row" style="gap:5px;">' +
+            '<input type="checkbox" title="顯示/隱藏此群組" data-gvis="' + i + '"' + (vis ? ' checked' : '') + ' style="width:18px;height:18px;accent-color:' + activeColor + ';cursor:pointer;" />' +
+            '<input type="color" value="' + activeColor + '" data-gcolor="' + i + '" title="點擊自訂群組顏色" style="width:30px;height:28px;border:none;cursor:pointer;" />' +
+            colorModeBtn +
             '<input type="text" class="input" value="' + escapeHtml(g.name) + '" data-gname="' + i + '" style="flex:1;' + (vis ? '' : 'opacity:0.55;') + '" />' +
             '<span style="font-size:10px;color:#6B7280;white-space:nowrap;">' + (g.googleId ? 'G·' : '') + cnt + '筆</span>' +
           '</div>';
@@ -2184,7 +2195,13 @@
             });
             if (existing) {
               existing.name = rg.name;
-              existing.color = rg.color;
+              existing.googleColor = rg.color;
+              if (existing.useGoogleColor === undefined) existing.useGoogleColor = true;
+              if (existing.useGoogleColor) {
+                existing.color = rg.color;
+              } else if (!existing.customColor) {
+                existing.customColor = existing.color || rg.color;
+              }
               existing.googleId = rg.googleId || existing.googleId;
               if (existing.visible === undefined) existing.visible = true;
             } else {
@@ -2192,6 +2209,9 @@
                 id: 'grp_g_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
                 name: rg.name,
                 color: rg.color,
+                googleColor: rg.color,
+                customColor: rg.color,
+                useGoogleColor: true,
                 visible: true,
                 googleId: rg.googleId || ('google_' + rg.name)
               });
@@ -2277,28 +2297,53 @@
         renderCalendar();
         showToast('已隱藏全部群組');
       });
-      document.getElementById('calendarGroupsToggleList').addEventListener('change', function (e) {
-        const vi = e.target.getAttribute('data-cal-gvis');
-        if (vi === null) return;
-        appState.groups[Number(vi)].visible = e.target.checked;
-        saveState();
-        renderCalendarGroupsToggleList();
-        renderCalendar();
-      });
       document.getElementById('groupList').addEventListener('change', function (e) {
         const vi = e.target.getAttribute('data-gvis');
         if (vi !== null) {
           appState.groups[Number(vi)].visible = e.target.checked;
           saveState();
           renderCalendarGroupsToggleList();
-          openGroupModal();
           renderCalendar();
         }
+      });
+      document.getElementById('calendarGroupsToggleList').addEventListener('change', function (e) {
+        const vi = e.target.getAttribute('data-cal-gvis');
+        if (vi !== null) {
+          appState.groups[Number(vi)].visible = e.target.checked;
+          saveState();
+          renderCalendarGroupsToggleList();
+          renderCalendar();
+        }
+      });
+      document.getElementById('groupList').addEventListener('click', function (e) {
+        const cmBtn = e.target.closest('[data-gcolormode]');
+        if (!cmBtn) return;
+        const idx = Number(cmBtn.getAttribute('data-gcolormode'));
+        const g = appState.groups[idx];
+        if (!g) return;
+        g.useGoogleColor = !g.useGoogleColor;
+        g.color = (g.useGoogleColor && g.googleColor) ? g.googleColor : (g.customColor || g.color);
+        saveState();
+        renderCalendarGroupsToggleList();
+        openGroupModal();
+        renderCalendar();
+        showToast(g.useGoogleColor ? ('「' + g.name + '」已改回使用 Google 顏色') : ('「' + g.name + '」已切換為自訂顏色'));
       });
       document.getElementById('groupList').addEventListener('input', function (e) {
         const ci = e.target.getAttribute('data-gcolor');
         const ni = e.target.getAttribute('data-gname');
-        if (ci !== null) appState.groups[Number(ci)].color = e.target.value;
+        if (ci !== null) {
+          const g = appState.groups[Number(ci)];
+          g.customColor = e.target.value;
+          g.color = e.target.value;
+          g.useGoogleColor = false;
+          const modeBtn = document.querySelector('[data-gcolormode="' + ci + '"]');
+          if (modeBtn) {
+            modeBtn.textContent = '自訂';
+            modeBtn.classList.remove('btn-primary');
+            modeBtn.classList.add('btn-gray');
+          }
+        }
         if (ni !== null) appState.groups[Number(ni)].name = e.target.value;
         saveState();
         renderGroupFilterOptions();
@@ -2668,15 +2713,16 @@
           return;
         }
         const sep = appState.sync.gasUrl.indexOf('?') === -1 ? '?' : '&';
-        const url = appState.sync.gasUrl + sep + 'action=getEvents&year=' + year + '&month=' + (monthIndex + 1);
-        fetch(url)
+        // 同步前後一年（共兩年）的所有行事曆內容
+        const rangeStart = fmtDate(new Date(year - 1, monthIndex, 1));
+        const rangeEnd = fmtDate(new Date(year + 1, monthIndex + 1, 0));
+        const url = appState.sync.gasUrl + sep + 'action=getEvents&start=' + rangeStart + '&end=' + rangeEnd + '&_t=' + Date.now();
+        fetch(url, { method: 'GET', redirect: 'follow' })
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.ok || !Array.isArray(data.events)) {
               throw new Error('invalid_events');
             }
-            const rangeStart = fmtDate(new Date(year, monthIndex, -6));
-            const rangeEnd = fmtDate(new Date(year, monthIndex + 1, 8));
             appState.events = appState.events.filter(function (ev) {
               if (ev.source !== 'google') return true;
               const sd = ev.startDate || '';
@@ -2740,7 +2786,7 @@
             if (fromSettings) closeModal('settingsModal');
             openGroupModal();
             if (ok) {
-              showToast('✓ 已同步 Google 行程 ' + count + ' 筆，請勾選要顯示的群組');
+              showToast('✓ 已同步前後一年 Google 行程共 ' + count + ' 筆，請勾選要顯示的群組');
             } else {
               showToast(appState.sync.gasUrl ? '⚠ 無法讀取 Google 行程，請確認 GAS 網址與權限' : '✓ 已同步 Google 群組，請勾選要顯示的項目');
             }
