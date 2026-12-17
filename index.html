@@ -255,6 +255,7 @@
       display: flex;
       flex-direction: column;
       border-bottom: 1px solid var(--grid-border);
+      overflow: hidden;
     }
     .week-days-bg {
       position: absolute;
@@ -331,20 +332,29 @@
       border-radius: 3px;
     }
 
-    /* Spanning all-day & multi-day events */
-    .week-span-layer {
+    /* Unified per-week content grid so each day starts from the very top free slot */
+    .week-content-grid {
       position: relative;
-      z-index: 3;
+      z-index: 2;
+      flex: 1;
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
-      grid-auto-flow: dense;
+      grid-auto-rows: min-content;
       row-gap: var(--ev-gap);
       column-gap: 1px;
-      padding: 1px 1px;
+      padding: 1px 1px var(--cell-pad) 1px;
       pointer-events: none;
+      align-content: start;
     }
     .ev-span-bar {
       pointer-events: auto;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       font-size: var(--event-font-size);
       line-height: var(--event-line-height);
       padding: var(--ev-pad-y) 3px;
@@ -357,6 +367,7 @@
       font-weight: 700;
       cursor: pointer;
       display: block;
+      align-self: start;
       box-shadow: 0 1px 1px rgba(0,0,0,0.08);
     }
     .ev-span-bar.ev-italic { font-style: italic; }
@@ -367,25 +378,26 @@
     .ev-span-bar.span-cont-left { border-top-left-radius: 0; border-bottom-left-radius: 0; }
     .ev-span-bar.span-cont-right { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 
-    /* Single-day timed events row */
-    .week-timed-layer {
-      position: relative;
-      z-index: 2;
-      flex: 1;
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      pointer-events: none;
-    }
-    .cal-timed-col {
-      padding: 1px var(--cell-pad) var(--cell-pad) var(--cell-pad);
+    .cal-day-stack {
+      padding: 0 var(--cell-pad);
+      width: 100%;
+      max-width: 100%;
+      overflow: hidden;
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
       gap: var(--ev-gap);
       min-width: 0;
+      align-self: start;
+      pointer-events: none;
     }
-    .cal-timed-col.other-month { opacity: 0.48; }
+    .cal-day-stack.other-month { opacity: 0.48; }
     .ev-item {
       pointer-events: auto;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
       font-size: var(--event-font-size);
       line-height: var(--event-line-height);
       padding: var(--ev-pad-y) var(--ev-pad-x);
@@ -577,6 +589,7 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
+      text-decoration: none;
     }
     .btn-sm { padding: 4px 8px; font-size: 11px; }
     .btn-primary { background: #2563EB; color: #FFFFFF; }
@@ -1184,7 +1197,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.0.0</span>
+          小羊行事曆 <span id="appVersionText">v1.1.2</span>
         </div>
       </div>
     </div>
@@ -1198,13 +1211,17 @@
         <button class="modal-close" type="button" data-close="verseModal">✕</button>
       </div>
       <div class="modal-body">
+        <a id="morningRevivalLink" href="https://www.twgbr.org.tw/" target="_blank" rel="noopener noreferrer" class="btn btn-amber" style="width:100%; justify-content:center; padding:8px 12px; font-size:12.5px;">
+          📖 開啟晨興聖言網址 ↗
+        </a>
         <div id="weeklyVersesList" style="display:flex; flex-direction:column; gap:6px;"></div>
         <div class="card" style="display:flex; flex-direction:column; gap:6px;">
-          <div style="font-weight:700; font-size:12px;">編輯當日經文</div>
+          <div style="font-weight:700; font-size:12px;">編輯當日經文與晨興聖言連結</div>
           <textarea id="editVerseInput" rows="3" class="textarea" placeholder="輸入當日晨興經文..."></textarea>
+          <input id="editVerseUrlInput" type="url" class="input" placeholder="晨興聖言網址 (https://...)" />
           <div style="display:flex; gap:6px;">
             <button id="btnCopyTodayVerse" type="button" class="btn btn-gray btn-sm" style="flex:1;">複製當日經文</button>
-            <button id="btnSaveVerse" type="button" class="btn btn-primary btn-sm" style="flex:1;">儲存經文</button>
+            <button id="btnSaveVerse" type="button" class="btn btn-primary btn-sm" style="flex:1;">儲存經文與連結</button>
           </div>
         </div>
       </div>
@@ -1216,7 +1233,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.0.0';
+      const APP_VERSION = 'v1.1.2';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1673,16 +1690,21 @@
           connected: false,
           lastTime: ''
         },
+        verseUrl: 'https://www.twgbr.org.tw/',
         verses: {
-          0: '主日：弗三16~17 願祂照著祂榮耀的豐富，藉著祂的靈，用大能使你們得以加強到裡面的人裡，使基督藉著信，安家在你們心裡。',
-          1: '週一：約十五5 我是葡萄樹，你們是枝子；住在我裡面的，我也住在他裡面，這人就多結果子；因為離了我，你們就不能作甚麼。',
-          2: '週二：羅八6 因為心思置於肉體，就是死；心思置於靈，乃是生命平安。我們當在靈裡生活行動，享受生命的供應。',
-          3: '週三：腓四6~7 應當一無掛慮，只要凡事藉著禱告、祈求，帶著感謝，將你們所要的告訴神；神那超越人所能理解的平安，必保衛你們的心懷意念。',
-          4: '週四：林後十三14 願主耶穌基督的恩，神的愛，聖靈的交通，與你們眾人同在。我們天天都能在交通中享受三一神。',
-          5: '週五：提後一7 因為神賜給我們的，不是膽怯的靈，乃是能力、愛、並清明自守的靈；我們應當將這恩賜如火挑旺起來。',
-          6: '週六：詩十六11 你必將生命的道路指示我；在你面前有滿足的喜樂，在你右手中有永遠的福樂。阿利路亞！'
+          0: '弗三16~17 願祂照著祂榮耀的豐富，藉著祂的靈，用大能使你們得以加強到裡面的人裡，使基督藉著信，安家在你們心裡。',
+          1: '約十五5 我是葡萄樹，你們是枝子；住在我裡面的，我也住在他裡面，這人就多結果子；因為離了我，你們就不能作甚麼。',
+          2: '羅八6 因為心思置於肉體，就是死；心思置於靈，乃是生命平安。我們當在靈裡生活行動，享受生命的供應。',
+          3: '腓四6~7 應當一無掛慮，只要凡事藉著禱告、祈求，帶著感謝，將你們所要的告訴神；神那超越人所能理解的平安，必保衛你們的心懷意念。',
+          4: '林後十三14 願主耶穌基督的恩，神的愛，聖靈的交通，與你們眾人同在。我們天天都能在交通中享受三一神。',
+          5: '提後一7 因為神賜給我們的，不是膽怯的靈，乃是能力、愛、並清明自守的靈；我們應當將這恩賜如火挑旺起來。',
+          6: '詩十六11 你必將生命的道路指示我；在你面前有滿足的喜樂，在你右手中有永遠的福樂。阿利路亞！'
         }
       };
+
+      function stripVerseDayPrefix(text) {
+        return String(text || '').replace(/^(主日|週[一二三四五六]|星期[日一二三四五六天])[：:]\s*/, '').trim();
+      }
 
       let appState = loadState();
 
@@ -1696,6 +1718,9 @@
           merged.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
           if (!merged.sync.gasUrl) {
             merged.sync.gasUrl = DEFAULT_STATE.sync.gasUrl;
+          }
+          if (!merged.verseUrl) {
+            merged.verseUrl = DEFAULT_STATE.verseUrl;
           }
           return merged;
         } catch (e) {
@@ -1799,7 +1824,7 @@
         const txt = document.getElementById('verseText');
         if (tag) tag.textContent = names[dow];
         if (txt) {
-          txt.textContent = (appState.verses && appState.verses[dow]) || '點擊查看本週晨興餧養經文';
+          txt.textContent = stripVerseDayPrefix((appState.verses && appState.verses[dow]) || '') || '點擊查看本週晨興餧養經文';
         }
       }
 
@@ -2054,13 +2079,13 @@
             '</div>';
           }).join('');
 
-          // Spanning all-day & multi-day events for this week (centered & inverted)
-          const weekSpans = allOccs.filter(function (ev) {
-            return isSpanEvent(ev) && ev._occEnd >= weekStartStr && ev._occStart <= weekEndStr;
+          // Multi-day spanning events ONLY (colSpan > 1 within this week)
+          const multiSpans = allOccs.filter(function (ev) {
+            if (ev._occEnd < weekStartStr || ev._occStart > weekEndStr) return false;
+            const sStr = ev._occStart < weekStartStr ? weekStartStr : ev._occStart;
+            const eStr = ev._occEnd > weekEndStr ? weekEndStr : ev._occEnd;
+            return diffDays(sStr, eStr) >= 1;
           }).sort(function (a, b) {
-            const aMulti = a._occEnd > a._occStart ? 1 : 0;
-            const bMulti = b._occEnd > b._occStart ? 1 : 0;
-            if (aMulti !== bMulti) return bMulti - aMulti;
             if (!!a.isImportant !== !!b.isImportant) return a.isImportant ? -1 : 1;
             const lenA = diffDays(a._occStart, a._occEnd);
             const lenB = diffDays(b._occStart, b._occEnd);
@@ -2068,11 +2093,34 @@
             return a._occStart.localeCompare(b._occStart);
           });
 
-          const spansHtml = weekSpans.map(function (ev) {
+          // Pack multi-day bars into the lowest free row for their columns
+          const laneOccupied = []; // laneOccupied[rowIdx] = [bool x 7]
+          const colMaxRow = [-1, -1, -1, -1, -1, -1, -1];
+          let maxMultiRow = -1;
+
+          const multiHtml = multiSpans.map(function (ev) {
             const sStr = ev._occStart < weekStartStr ? weekStartStr : ev._occStart;
             const eStr = ev._occEnd > weekEndStr ? weekEndStr : ev._occEnd;
-            const startCol = Math.max(0, diffDays(weekStartStr, sStr)) + 1;
-            const colSpan = Math.max(1, diffDays(sStr, eStr) + 1);
+            const c0 = Math.max(0, diffDays(weekStartStr, sStr));
+            const c1 = Math.min(6, diffDays(weekStartStr, eStr));
+            const colSpan = Math.max(1, c1 - c0 + 1);
+
+            let rowIdx = 0;
+            while (true) {
+              if (!laneOccupied[rowIdx]) laneOccupied[rowIdx] = [false, false, false, false, false, false, false];
+              let free = true;
+              for (let k = c0; k <= c1; k++) {
+                if (laneOccupied[rowIdx][k]) { free = false; break; }
+              }
+              if (free) break;
+              rowIdx++;
+            }
+            for (let k = c0; k <= c1; k++) {
+              laneOccupied[rowIdx][k] = true;
+              if (rowIdx > colMaxRow[k]) colMaxRow[k] = rowIdx;
+            }
+            if (rowIdx > maxMultiRow) maxMultiRow = rowIdx;
+
             const contL = ev._occStart < weekStartStr;
             const contR = ev._occEnd > weekEndStr;
             const bgColor = (fcEv.eventOverride && fcEv.eventColor)
@@ -2087,21 +2135,45 @@
               contR ? 'span-cont-right' : ''
             ].filter(Boolean).join(' ');
             const prefix = ev.isImportant ? '★' : '';
-            return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="grid-column:' + startCol + ' / span ' + colSpan + '; background-color:' + bgColor + ';">' +
+            return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="grid-column:' + (c0 + 1) + ' / span ' + colSpan + '; grid-row:' + (rowIdx + 1) + '; background-color:' + bgColor + ';">' +
               prefix + escapeHtml(ev.title) +
             '</div>';
           }).join('');
 
-          // Single-day timed events
-          const timedColsHtml = weekDates.map(function (wd) {
-            const dayTimed = allOccs.filter(function (ev) {
-              return !isSpanEvent(ev) && ev._occStart === wd.ds;
+          // Each day's own column starts right below ONLY the multi-day bars touching THAT specific day
+          const totalRows = Math.max(maxMultiRow + 2, 1);
+          const dayStacksHtml = weekDates.map(function (wd, colIdx) {
+            const dayItems = allOccs.filter(function (ev) {
+              if (ev._occEnd < wd.ds || ev._occStart > wd.ds) return false;
+              const sStr = ev._occStart < weekStartStr ? weekStartStr : ev._occStart;
+              const eStr = ev._occEnd > weekEndStr ? weekEndStr : ev._occEnd;
+              return diffDays(sStr, eStr) === 0;
             }).sort(function (a, b) {
+              const aSpan = isSpanEvent(a), bSpan = isSpanEvent(b);
+              if (aSpan !== bSpan) return aSpan ? -1 : 1;
               if (!!a.isImportant !== !!b.isImportant) return a.isImportant ? -1 : 1;
               return (a.startTime || '').localeCompare(b.startTime || '');
             });
-            const evsHtml = dayTimed.map(function (ev) {
-              const color = (fcEv.eventOverride && fcEv.eventColor) ? fcEv.eventColor : getGroupColor(ev.groupId);
+            if (!dayItems.length) return '';
+
+            const startRow = colMaxRow[colIdx] + 2; // 1-based CSS grid row
+            const spanRows = Math.max(1, totalRows - startRow + 1);
+            const evsHtml = dayItems.map(function (ev) {
+              const color = (fcEv.eventOverride && fcEv.eventColor)
+                ? fcEv.eventColor
+                : (ev.layer ? '#DC2626' : getGroupColor(ev.groupId));
+              const prefix = ev.isImportant ? '★' : '';
+              if (isSpanEvent(ev)) {
+                const cls = [
+                  'ev-span-bar',
+                  ev.isItalic ? 'ev-italic' : '',
+                  ev.isDone ? 'ev-done' : '',
+                  ev.isImportant ? 'ev-important' : ''
+                ].filter(Boolean).join(' ');
+                return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="background-color:' + color + ';">' +
+                  prefix + escapeHtml(ev.title) +
+                '</div>';
+              }
               const cls = [
                 'ev-item',
                 ev.isBold ? 'ev-bold' : '',
@@ -2110,19 +2182,20 @@
                 ev.isImportant ? 'ev-important' : '',
                 ev.isFramed ? 'ev-framed' : ''
               ].filter(Boolean).join(' ');
-              const prefix = ev.isImportant ? '★' : '';
               return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="color:' + color + ';">' +
                 prefix + escapeHtml(ev.title) +
               '</div>';
             }).join('');
-            return '<div class="cal-timed-col' + (wd.isOther ? ' other-month' : '') + '">' + evsHtml + '</div>';
+
+            return '<div class="cal-day-stack' + (wd.isOther ? ' other-month' : '') + '" style="grid-column:' + (colIdx + 1) + '; grid-row:' + startRow + ' / span ' + spanRows + ';">' +
+              evsHtml +
+            '</div>';
           }).join('');
 
           html += '<div class="cal-week-row">' +
             '<div class="week-days-bg">' + bgHtml + '</div>' +
             '<div class="week-heads">' + headsHtml + '</div>' +
-            (spansHtml ? '<div class="week-span-layer">' + spansHtml + '</div>' : '') +
-            '<div class="week-timed-layer">' + timedColsHtml + '</div>' +
+            '<div class="week-content-grid">' + multiHtml + dayStacksHtml + '</div>' +
           '</div>';
         }
         grid.innerHTML = html;
@@ -3203,16 +3276,22 @@
         const d = parseDate(appState.selectedDate || appState.todayStr);
         const curDow = d.getDay();
         const labels = ['主日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        const linkEl = document.getElementById('morningRevivalLink');
+        const curUrl = (appState.verseUrl && appState.verseUrl.trim()) || DEFAULT_STATE.verseUrl;
+        if (linkEl) linkEl.setAttribute('href', curUrl);
         document.getElementById('weeklyVersesList').innerHTML = labels.map(function (lb, i) {
+          const cleanText = stripVerseDayPrefix(appState.verses[i] || '');
           return '<div class="card" style="' + (i === curDow ? 'border-color:#F59E0B;background:#FFFBEB;' : '') + '">' +
-            '<b>' + lb + '：</b>' + escapeHtml(appState.verses[i] || '') + '</div>';
+            '<b>' + lb + '：</b>' + escapeHtml(cleanText) + '</div>';
         }).join('');
-        document.getElementById('editVerseInput').value = appState.verses[curDow] || '';
+        document.getElementById('editVerseInput').value = stripVerseDayPrefix(appState.verses[curDow] || '');
+        document.getElementById('editVerseUrlInput').value = curUrl;
         openModal('verseModal');
       });
       document.getElementById('btnCopyTodayVerse').addEventListener('click', function () {
         const d = parseDate(appState.selectedDate || appState.todayStr);
-        const txt = appState.verses[d.getDay()] || '';
+        const labels = ['主日', '週一', '週二', '週三', '週四', '週五', '週六'];
+        const txt = labels[d.getDay()] + '：' + stripVerseDayPrefix(appState.verses[d.getDay()] || '');
         const ta = document.createElement('textarea');
         ta.value = txt;
         document.body.appendChild(ta);
@@ -3223,11 +3302,15 @@
       });
       document.getElementById('btnSaveVerse').addEventListener('click', function () {
         const d = parseDate(appState.selectedDate || appState.todayStr);
-        appState.verses[d.getDay()] = document.getElementById('editVerseInput').value.trim();
+        appState.verses[d.getDay()] = stripVerseDayPrefix(document.getElementById('editVerseInput').value.trim());
+        const newUrl = document.getElementById('editVerseUrlInput').value.trim();
+        appState.verseUrl = newUrl || DEFAULT_STATE.verseUrl;
+        const linkEl = document.getElementById('morningRevivalLink');
+        if (linkEl) linkEl.setAttribute('href', appState.verseUrl);
         saveState();
         renderVerseBanner();
         closeModal('verseModal');
-        showToast('已更新經文');
+        showToast('已更新經文與連結');
       });
 
       /* ================= Header & Bottom Nav Bindings ================= */
