@@ -893,6 +893,21 @@
             <input id="evEndDate" type="date" class="input" style="flex:1;" required />
             <button id="btnEndTime" type="button" class="btn btn-gray" style="min-width:86px;">上午10:00</button>
           </div>
+          <div class="field-row">
+            <span class="field-label">🌐 時區</span>
+            <select id="evTimezone" class="select" style="flex:1;">
+              <option value="Asia/Taipei">台北 / 台灣 (UTC+8)</option>
+              <option value="Asia/Tokyo">東京 / 日本 (UTC+9)</option>
+              <option value="Asia/Seoul">首爾 / 韓國 (UTC+9)</option>
+              <option value="Asia/Shanghai">上海 / 香港 / 北京 (UTC+8)</option>
+              <option value="Asia/Singapore">新加坡 / 馬來西亞 (UTC+8)</option>
+              <option value="America/Los_Angeles">洛杉磯 / 美西 (PST/PDT)</option>
+              <option value="America/Chicago">芝加哥 / 美中 (CST/CDT)</option>
+              <option value="America/New_York">紐約 / 美東 (EST/EDT)</option>
+              <option value="Europe/London">倫敦 / 英國 (GMT/BST)</option>
+              <option value="UTC">UTC 標準時間</option>
+            </select>
+          </div>
         </div>
 
         <!-- Repeat Settings -->
@@ -921,6 +936,27 @@
               <span style="font-size:10.5px; color:#6B7280; white-space:nowrap;">選填</span>
             </div>
           </div>
+        </div>
+
+        <!-- Reminder Settings -->
+        <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+          <div class="field-row">
+            <span class="field-label">🔔 提醒</span>
+            <select id="evReminder" class="select" style="flex:1;">
+              <option value="none">不提醒</option>
+              <option value="0">準時（開始時間）</option>
+              <option value="5">提前 5 分鐘</option>
+              <option value="10">提前 10 分鐘</option>
+              <option value="15">提前 15 分鐘</option>
+              <option value="30">提前 30 分鐘</option>
+              <option value="60">提前 1 小時</option>
+              <option value="120">提前 2 小時</option>
+              <option value="1440">提前 1 天</option>
+              <option value="2880">提前 2 天</option>
+            </select>
+            <button id="btnEnableNotify" type="button" class="btn btn-gray btn-sm" style="white-space:nowrap;">開啟通知</button>
+          </div>
+          <div id="notifyStatusNote" style="font-size:10.5px; color:#6B7280;"></div>
         </div>
 
         <div class="field-row">
@@ -1228,7 +1264,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.11</span>
+          小羊行事曆 <span id="appVersionText">v1.1.12</span>
         </div>
       </div>
     </div>
@@ -1264,7 +1300,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.11';
+      const APP_VERSION = 'v1.1.12';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1315,6 +1351,141 @@
         let h12 = h % 12;
         if (h12 === 0) h12 = 12;
         return (isPm ? '下午' : '上午') + pad2(h12) + ':' + m;
+      }
+
+      const TZ_LABELS = {
+        'Asia/Taipei': '台北',
+        'Asia/Tokyo': '東京',
+        'Asia/Seoul': '首爾',
+        'Asia/Shanghai': '上海/香港',
+        'Asia/Singapore': '新/馬',
+        'America/Los_Angeles': '美西 LA',
+        'America/Chicago': '美中',
+        'America/New_York': '美東 NY',
+        'Europe/London': '倫敦',
+        'UTC': 'UTC'
+      };
+
+      const REMINDER_LABELS = {
+        0: '準時',
+        5: '提前5分',
+        10: '提前10分',
+        15: '提前15分',
+        30: '提前30分',
+        60: '提前1小時',
+        120: '提前2小時',
+        1440: '提前1天',
+        2880: '提前2天'
+      };
+
+      function getReminderLabel(mins) {
+        if (mins === null || mins === undefined || mins === '' || mins === 'none') return '';
+        const n = Number(mins);
+        if (isNaN(n)) return '';
+        return REMINDER_LABELS[n] || ('提前' + n + '分');
+      }
+
+      function getZonedTimestampMs(dateStr, timeStr, tz) {
+        const dp = (dateStr || fmtDate(new Date())).split('-');
+        const tp = (timeStr || '09:00').split(':');
+        const y = Number(dp[0]), mo = Number(dp[1]) - 1, d = Number(dp[2]);
+        const h = Number(tp[0] || 0), mi = Number(tp[1] || 0);
+        const targetTz = tz || 'Asia/Taipei';
+        try {
+          // Approximate UTC first, then adjust by the timezone's offset at that instant
+          const approxUtc = Date.UTC(y, mo, d, h, mi, 0);
+          const dtf = new Intl.DateTimeFormat('en-US', {
+            timeZone: targetTz,
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit',
+            hour12: false
+          });
+          const parts = dtf.formatToParts(new Date(approxUtc));
+          const map = {};
+          parts.forEach(function (p) { if (p.type !== 'literal') map[p.type] = p.value; });
+          const tzAsUtc = Date.UTC(
+            Number(map.year), Number(map.month) - 1, Number(map.day),
+            Number(map.hour === '24' ? 0 : map.hour), Number(map.minute), Number(map.second)
+          );
+          const offsetMs = tzAsUtc - approxUtc;
+          return approxUtc - offsetMs;
+        } catch (e) {
+          return new Date(y, mo, d, h, mi, 0).getTime();
+        }
+      }
+
+      function updateNotifyStatusUI() {
+        const note = document.getElementById('notifyStatusNote');
+        const btn = document.getElementById('btnEnableNotify');
+        if (!note || !btn) return;
+        if (!('Notification' in window)) {
+          note.textContent = '此瀏覽器不支援系統推播，開啟網頁時仍會以畫面提示提醒。';
+          btn.style.display = 'none';
+          return;
+        }
+        const perm = Notification.permission;
+        if (perm === 'granted') {
+          note.textContent = '✓ 已開啟通知權限（提醒將於畫面開啟或背景執行時發送）';
+          note.style.color = '#059669';
+          btn.textContent = '測試通知';
+        } else if (perm === 'denied') {
+          note.textContent = '⚠ 通知權限已封鎖，請至瀏覽器設定允許通知；目前仍會以畫面提示提醒。';
+          note.style.color = '#DC2626';
+          btn.style.display = 'none';
+        } else {
+          note.textContent = '尚未開啟系統通知權限，點擊右側按鈕即可開啟。';
+          note.style.color = '#6B7280';
+          btn.textContent = '開啟通知';
+        }
+      }
+
+      const NOTIFIED_KEY = 'lamb_calendar_notified_v1';
+      let memoryNotified = {};
+      function loadNotifiedMap() {
+        try {
+          const raw = window.localStorage.getItem(NOTIFIED_KEY);
+          return raw ? JSON.parse(raw) : memoryNotified;
+        } catch (e) { return memoryNotified; }
+      }
+      function saveNotifiedMap(m) {
+        memoryNotified = m;
+        try { window.localStorage.setItem(NOTIFIED_KEY, JSON.stringify(m)); } catch (e) {}
+      }
+
+      function checkDueReminders() {
+        const nowMs = Date.now();
+        const today = fmtDate(new Date());
+        const rangeStart = addDaysStr(today, -1);
+        const rangeEnd = addDaysStr(today, 3);
+        const occs = expandRecurringEventsForRange(rangeStart, rangeEnd);
+        const notified = loadNotifiedMap();
+        let changed = false;
+
+        occs.forEach(function (ev) {
+          if (ev.reminderMinutes === null || ev.reminderMinutes === undefined || ev.reminderMinutes === '' || ev.reminderMinutes === 'none') return;
+          const mins = Number(ev.reminderMinutes);
+          if (isNaN(mins)) return;
+          const tStr = ev.allDay ? '09:00' : (ev.startTime || '09:00');
+          const startMs = getZonedTimestampMs(ev._occStart, tStr, ev.timezone || 'Asia/Taipei');
+          const triggerMs = startMs - mins * 60000;
+          const key = (ev._baseId || ev.id) + '_' + ev._occStart + '_' + mins;
+          if (notified[key]) return;
+          // Trigger if within [triggerMs, triggerMs + 10 mins]
+          if (nowMs >= triggerMs && nowMs <= triggerMs + 600000) {
+            notified[key] = nowMs;
+            changed = true;
+            const remTxt = getReminderLabel(mins);
+            const title = '🔔 ' + (ev.title || '行程提醒');
+            const tzLabel = (ev.timezone && ev.timezone !== 'Asia/Taipei') ? (' [' + (TZ_LABELS[ev.timezone] || ev.timezone) + ']') : '';
+            const body = (ev.allDay ? '全天行程' : (formatTime12(tStr) + tzLabel)) + '（' + remTxt + '）';
+            showToast(title + ' — ' + body);
+            if ('Notification' in window && Notification.permission === 'granted') {
+              try { new Notification(title, { body: body }); } catch (e) {}
+            }
+          }
+        });
+
+        if (changed) saveNotifiedMap(notified);
       }
 
       /* ================= Lunar & Solar Terms ================= */
@@ -2283,9 +2454,12 @@
             const timeTxt = ev.allDay ? '全天' : (formatTime12(ev.startTime) + ' ~ ' + formatTime12(ev.endTime));
             const repLabels = { daily: '每天重複', weekdays: '工作日重複', weekly: '每週重複', biweekly: '每兩週重複', monthly: '每月重複', yearly: '每年重複' };
             const repTxt = (ev.repeat && ev.repeat !== 'none') ? (' · ' + (repLabels[ev.repeat] || '重複')) : '';
+            const tzTxt = (ev.timezone && ev.timezone !== 'Asia/Taipei') ? (' · 🌐' + (TZ_LABELS[ev.timezone] || ev.timezone)) : '';
+            const remLabel = getReminderLabel(ev.reminderMinutes);
+            const remTxt = remLabel ? (' · 🔔' + remLabel) : '';
             return '<div class="card" data-detail-ev="' + escapeHtml(ev._baseId || ev.id) + '" style="cursor:pointer; border-left:4px solid ' + color + ';">' +
               '<div style="font-weight:700; color:' + color + ';">' + (ev.isImportant ? '★ ' : '') + escapeHtml(ev.title) + '</div>' +
-              '<div style="font-size:11px; color:#6B7280;">' + timeTxt + repTxt + (ev.location ? ' · ' + escapeHtml(ev.location) : '') + '</div>' +
+              '<div style="font-size:11px; color:#6B7280;">' + timeTxt + tzTxt + remTxt + repTxt + (ev.location ? ' · ' + escapeHtml(ev.location) : '') + '</div>' +
             '</div>';
           }).join('');
         }
@@ -2391,6 +2565,9 @@
         document.getElementById('evRepeat').value = isEdit ? (evObj.repeat || 'none') : 'none';
         document.getElementById('evRepeatInterval').value = isEdit ? (evObj.repeatInterval || 1) : 1;
         document.getElementById('evRepeatUntil').value = isEdit ? (evObj.repeatUntil || '') : '';
+        document.getElementById('evTimezone').value = isEdit ? (evObj.timezone || 'Asia/Taipei') : 'Asia/Taipei';
+        document.getElementById('evReminder').value = (isEdit && evObj.reminderMinutes !== null && evObj.reminderMinutes !== undefined && evObj.reminderMinutes !== '') ? String(evObj.reminderMinutes) : 'none';
+        updateNotifyStatusUI();
         document.getElementById('evSticker').value = isEdit ? (evObj.stickerId || '') : '';
         document.getElementById('evLocation').value = isEdit ? (evObj.location || '') : '';
         document.getElementById('evNotes').value = isEdit ? (evObj.notes || '') : '';
@@ -2410,6 +2587,24 @@
 
       document.getElementById('evRepeat').addEventListener('change', syncRepeatUI);
       document.getElementById('evAllDay').addEventListener('change', syncStylePills);
+      document.getElementById('btnEnableNotify').addEventListener('click', function () {
+        if (!('Notification' in window)) return showToast('此瀏覽器不支援系統推播');
+        if (Notification.permission === 'granted') {
+          try { new Notification('🔔 小羊行事曆', { body: '提醒功能運作正常！' }); } catch (e) {}
+          showToast('已發送測試通知');
+          return;
+        }
+        Notification.requestPermission().then(function () {
+          updateNotifyStatusUI();
+        }).catch(function () {});
+      });
+      document.getElementById('evReminder').addEventListener('change', function (e) {
+        if (e.target.value !== 'none' && ('Notification' in window) && Notification.permission === 'default') {
+          Notification.requestPermission().then(function () {
+            updateNotifyStatusUI();
+          }).catch(function () {});
+        }
+      });
       document.getElementById('btnToggleBold').addEventListener('click', function () {
         formState.isBold = !formState.isBold;
         syncStylePills();
@@ -2446,6 +2641,8 @@
           repeat: document.getElementById('evRepeat').value || 'none',
           repeatInterval: Math.max(1, parseInt(document.getElementById('evRepeatInterval').value, 10) || 1),
           repeatUntil: document.getElementById('evRepeatUntil').value || '',
+          timezone: document.getElementById('evTimezone').value || 'Asia/Taipei',
+          reminderMinutes: document.getElementById('evReminder').value === 'none' ? null : Number(document.getElementById('evReminder').value),
           isBold: formState.isBold,
           isItalic: formState.isItalic,
           isFramed: formState.isFramed,
@@ -3188,6 +3385,8 @@
           startTime: evObj.startTime || '09:00',
           endTime: evObj.endTime || '10:00',
           allDay: !!evObj.allDay,
+          timezone: evObj.timezone || 'Asia/Taipei',
+          reminderMinutes: (evObj.reminderMinutes !== null && evObj.reminderMinutes !== undefined) ? evObj.reminderMinutes : null,
           location: evObj.location || '',
           notes: evObj.notes || ''
         };
@@ -3471,6 +3670,8 @@
         applyAppearance();
         renderGroupFilterOptions();
         renderCalendar();
+        checkDueReminders();
+        setInterval(checkDueReminders, 30000);
       } catch (bootErr) {
         const g = document.getElementById('calendarGrid');
         if (g) {
