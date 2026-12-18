@@ -92,7 +92,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: calc(6px + env(safe-area-inset-top, 0px)) 8px 6px 8px;
+      padding: calc(2px + env(safe-area-inset-top, 0px)) 6px 2px 6px;
       background-color: var(--header-bg);
       color: var(--header-text);
       border-bottom: 1px solid var(--grid-border);
@@ -115,9 +115,10 @@
       border: none;
       background: transparent;
       color: var(--header-text);
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 700;
-      padding: 2px 6px;
+      padding: 0 4px;
+      line-height: 1.1;
       border-radius: 6px;
       cursor: pointer;
     }
@@ -128,7 +129,8 @@
       color: var(--header-text);
       font-size: var(--header-font-size);
       font-weight: 800;
-      padding: 2px 4px;
+      padding: 0 3px;
+      line-height: 1.15;
       border-radius: 6px;
       cursor: pointer;
       white-space: nowrap;
@@ -143,9 +145,10 @@
       border: 1px solid rgba(128,128,128,0.28);
       background: rgba(255,255,255,0.85);
       color: #1F2937;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      padding: 4px 7px;
+      padding: 2px 6px;
+      line-height: 1.15;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
@@ -210,7 +213,8 @@
       color: var(--weekday-text);
       font-size: var(--weekday-font-size);
       font-weight: 700;
-      padding: 4px 0;
+      padding: 2px 0;
+      line-height: 1.1;
       border-right: 1px solid rgba(255,255,255,0.2);
     }
     .weekday-cell:last-child { border-right: none; }
@@ -251,7 +255,7 @@
     .cal-week-row {
       position: relative;
       flex: 1 0 auto;
-      min-height: 92px;
+      min-height: 104px;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
@@ -465,17 +469,18 @@
       border: none;
       background: transparent;
       color: var(--nav-text);
-      padding: 6px 2px;
+      padding: 3px 2px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 1px;
+      line-height: 1.1;
       cursor: pointer;
       font-size: var(--nav-font-size);
       font-weight: 600;
     }
-    .nav-btn .ico { font-size: 16px; line-height: 1; }
+    .nav-btn .ico { font-size: 14px; line-height: 1; }
     .nav-btn:active { background: rgba(255,255,255,0.12); }
 
     /* Morning Revival Verse Banner (Strictly max 2 lines) */
@@ -486,12 +491,12 @@
       box-sizing: border-box;
       background: #1E293B;
       color: var(--verse-text-color);
-      padding: 7px 12px calc(9px + env(safe-area-inset-bottom, 0px)) 12px;
+      padding: 3px 8px calc(4px + env(safe-area-inset-bottom, 0px)) 8px;
       font-size: var(--verse-font-size);
-      line-height: 1.45;
+      line-height: 1.25;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       cursor: pointer;
       overflow: hidden;
       border-top: 1px solid #334155;
@@ -500,9 +505,10 @@
     .verse-tag {
       background: #D97706;
       color: #FFFFFF;
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
-      padding: 2px 6px;
+      padding: 1px 5px;
+      line-height: 1.2;
       border-radius: 4px;
       white-space: nowrap;
       flex-shrink: 0;
@@ -513,7 +519,7 @@
       min-width: 0;
       font-size: var(--verse-font-size);
       color: var(--verse-text-color);
-      line-height: 1.45;
+      line-height: 1.25;
       padding: 0;
       margin: 0;
       display: -webkit-box;
@@ -521,7 +527,7 @@
       -webkit-line-clamp: 2;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-height: 2.9em;
+      max-height: 2.5em;
       word-break: break-word;
     }
 
@@ -848,7 +854,7 @@
     .tab-row { display: flex; gap: 4px; flex-wrap: wrap; }
 
     @media (min-width: 768px) {
-      .cal-week-row { min-height: 112px; }
+      .cal-week-row { min-height: 118px; }
       .solar-num { font-size: 14px; }
       .lunar-txt { font-size: 10px; }
     }
@@ -1417,7 +1423,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.14</span>
+          小羊行事曆 <span id="appVersionText">v1.1.15</span>
         </div>
       </div>
     </div>
@@ -1453,7 +1459,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.14';
+      const APP_VERSION = 'v1.1.15';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
