@@ -1417,7 +1417,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.13</span>
+          小羊行事曆 <span id="appVersionText">v1.1.14</span>
         </div>
       </div>
     </div>
@@ -1453,7 +1453,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.13';
+      const APP_VERSION = 'v1.1.14';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -2779,8 +2779,7 @@
         ];
         if (ev.location) lines.push('地點：' + ev.location);
         if (ev.notes) lines.push('內容：' + ev.notes);
-        const text = lines.join('
-');
+        const text = lines.join('\n');
         if (navigator.share) {
           navigator.share({ title: ev.title || '小羊行事曆行程', text: text }).catch(function () {});
         } else {
