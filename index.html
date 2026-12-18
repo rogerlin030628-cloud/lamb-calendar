@@ -271,10 +271,9 @@
       background: transparent;
     }
     .cal-cell-bg:last-child { border-right: none; }
-    .cal-cell-bg.today-cell { background-color: var(--today-bg); }
-    .cal-cell-bg.selected-cell {
-      outline: 2px solid #2563EB;
-      outline-offset: -2px;
+    .cal-cell-bg.today-cell {
+      background-color: var(--today-bg);
+      box-shadow: inset 0 0 0 3.5px #F97316;
       z-index: 1;
     }
     .week-heads {
@@ -334,7 +333,7 @@
       border-radius: 3px;
     }
 
-    /* Separated content container: day columns never share row heights with multi-day bar overlay */
+    /* Separated content container */
     .week-content-wrap {
       position: relative;
       z-index: 2;
@@ -803,7 +802,7 @@
 
     <!-- Morning Revival Verse Banner -->
     <div id="verseBanner" class="verse-banner" title="點擊查看本週晨興餧養經文">
-      <span id="verseTag" class="verse-tag">週四晨興</span>
+      <span id="verseTag" class="verse-tag">週五晨興</span>
       <span id="verseText" class="verse-text">載入中...</span>
     </div>
   </div>
@@ -1087,7 +1086,6 @@
         <button class="modal-close" type="button" data-close="themeModal">✕</button>
       </div>
       <div class="modal-body">
-        <!-- Daily Event Density / Compactness -->
         <div class="card" style="display:flex; flex-direction:column; gap:6px;">
           <div style="font-weight:700; font-size:12px;">📏 每日項目顯示緊湊程度</div>
           <div id="densityBtns" style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
@@ -1168,7 +1166,6 @@
           </div>
         </div>
 
-        <!-- Watermark Controls -->
         <div class="card" style="display:flex; flex-direction:column; gap:8px;">
           <label style="display:flex; align-items:center; justify-content:space-between; font-weight:700; cursor:pointer;">
             <span>✨ 顯示整頁底圖浮水印</span>
@@ -1182,7 +1179,6 @@
           <div id="wmPatternChips" class="tab-row"></div>
         </div>
 
-        <!-- Theme Categories & Cards -->
         <div id="themeCatTabs" class="tab-row">
           <button type="button" class="toggle-pill active" data-cat="classic">經典簡約</button>
           <button type="button" class="toggle-pill" data-cat="festival">各大節日</button>
@@ -1232,7 +1228,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.7</span>
+          小羊行事曆 <span id="appVersionText">v1.1.10</span>
         </div>
       </div>
     </div>
@@ -1268,7 +1264,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.7';
+      const APP_VERSION = 'v1.1.10';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1321,7 +1317,7 @@
         return (isPm ? '下午' : '上午') + pad2(h12) + ':' + m;
       }
 
-      /* ================= Lunar & Solar Terms (Compact Built-in Table) ================= */
+      /* ================= Lunar & Solar Terms ================= */
       const LUNAR_INFO_2026_12 = {
         '2026-11-29': '10.21', '2026-11-30': '10.22',
         '2026-12-01': '10.23', '2026-12-02': '10.24', '2026-12-03': '10.25', '2026-12-04': '10.26',
@@ -1367,7 +1363,7 @@
         return { text: '', cls: '' };
       }
 
-      /* ================= Watermarks & Themes (Safe SVG Data URI) ================= */
+      /* ================= Watermarks & Themes ================= */
       function svgUrl(body, w, h) {
         const s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
         return 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")';
@@ -1423,90 +1419,22 @@
         z_fire: {
           label: '🔥 火象(牡羊/獅子/射手)',
           size: '180px 160px',
-          url: svgUrl(
-            '<g fill="none" stroke="#DC2626" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72">' +
-              '<path d="M16 32 L38 24 L56 34 L62 46"/>' +
-              '<path d="M104 42 L114 26 L128 24 L132 36 L118 46 L146 52 L162 44 L154 58 L118 46"/>' +
-              '<path d="M44 128 L66 106 L86 96 M56 96 L88 128 M84 114 L112 106 L128 128 L96 140"/>' +
-            '</g>' +
-            '<g fill="#EA580C">' +
-              '<circle cx="16" cy="32" r="2.6"/><circle cx="38" cy="24" r="3"/><circle cx="56" cy="34" r="2.4"/><circle cx="62" cy="46" r="2"/>' +
-              '<circle cx="104" cy="42" r="2.2"/><circle cx="114" cy="26" r="2.6"/><circle cx="128" cy="24" r="2.4"/><circle cx="132" cy="36" r="2.2"/><circle cx="118" cy="46" r="3"/><circle cx="146" cy="52" r="2.5"/><circle cx="162" cy="44" r="2.8"/><circle cx="154" cy="58" r="2.2"/>' +
-              '<circle cx="44" cy="128" r="2.5"/><circle cx="66" cy="106" r="2.6"/><circle cx="86" cy="96" r="2.4"/><circle cx="56" cy="96" r="2.2"/><circle cx="88" cy="128" r="2.8"/><circle cx="112" cy="106" r="2.4"/><circle cx="128" cy="128" r="2.5"/><circle cx="96" cy="140" r="2.2"/>' +
-            '</g>' +
-            '<g fill="#991B1B" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78">' +
-              '<text x="16" y="64">♈ 牡羊</text>' +
-              '<text x="108" y="74">♌ 獅子</text>' +
-              '<text x="134" y="146">♐ 射手</text>' +
-            '</g>',
-            180, 160
-          )
+          url: svgUrl('<g fill="none" stroke="#DC2626" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72"><path d="M16 32 L38 24 L56 34 L62 46"/><path d="M104 42 L114 26 L128 24 L132 36 L118 46 L146 52 L162 44 L154 58 L118 46"/><path d="M44 128 L66 106 L86 96 M56 96 L88 128 M84 114 L112 106 L128 128 L96 140"/></g><g fill="#EA580C"><circle cx="16" cy="32" r="2.6"/><circle cx="38" cy="24" r="3"/><circle cx="56" cy="34" r="2.4"/><circle cx="62" cy="46" r="2"/><circle cx="104" cy="42" r="2.2"/><circle cx="114" cy="26" r="2.6"/><circle cx="128" cy="24" r="2.4"/><circle cx="132" cy="36" r="2.2"/><circle cx="118" cy="46" r="3"/><circle cx="146" cy="52" r="2.5"/><circle cx="162" cy="44" r="2.8"/><circle cx="154" cy="58" r="2.2"/><circle cx="44" cy="128" r="2.5"/><circle cx="66" cy="106" r="2.6"/><circle cx="86" cy="96" r="2.4"/><circle cx="56" cy="96" r="2.2"/><circle cx="88" cy="128" r="2.8"/><circle cx="112" cy="106" r="2.4"/><circle cx="128" cy="128" r="2.5"/><circle cx="96" cy="140" r="2.2"/></g><g fill="#991B1B" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78"><text x="16" y="64">♈ 牡羊</text><text x="108" y="74">♌ 獅子</text><text x="134" y="146">♐ 射手</text></g>', 180, 160)
         },
         z_earth: {
           label: '🌱 土象(金牛/處女/摩羯)',
           size: '180px 160px',
-          url: svgUrl(
-            '<g fill="none" stroke="#15803D" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72">' +
-              '<path d="M16 20 L34 36 L52 40 L38 48 L20 44 M52 40 L68 32"/>' +
-              '<path d="M108 32 L126 26 L138 40 L122 52 L112 44 L108 32 M138 40 L158 34 L164 50"/>' +
-              '<path d="M36 106 L58 112 L84 108 L98 122 L80 138 L52 134 L36 106"/>' +
-            '</g>' +
-            '<g fill="#166534">' +
-              '<circle cx="16" cy="20" r="2.4"/><circle cx="34" cy="36" r="3"/><circle cx="52" cy="40" r="2.6"/><circle cx="38" cy="48" r="2.2"/><circle cx="20" cy="44" r="2.2"/><circle cx="68" cy="32" r="2.4"/>' +
-              '<circle cx="108" cy="32" r="2.4"/><circle cx="126" cy="26" r="2.6"/><circle cx="138" cy="40" r="3"/><circle cx="122" cy="52" r="2.2"/><circle cx="112" cy="44" r="2.1"/><circle cx="158" cy="34" r="2.4"/><circle cx="164" cy="50" r="2.3"/>' +
-              '<circle cx="36" cy="106" r="2.6"/><circle cx="58" cy="112" r="2.2"/><circle cx="84" cy="108" r="2.5"/><circle cx="98" cy="122" r="2.8"/><circle cx="80" cy="138" r="2.4"/><circle cx="52" cy="134" r="2.3"/>' +
-            '</g>' +
-            '<g fill="#14532D" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78">' +
-              '<text x="16" y="68">♉ 金牛</text>' +
-              '<text x="110" y="72">♍ 處女</text>' +
-              '<text x="108" y="142">♑ 摩羯</text>' +
-            '</g>',
-            180, 160
-          )
+          url: svgUrl('<g fill="none" stroke="#15803D" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72"><path d="M16 20 L34 36 L52 40 L38 48 L20 44 M52 40 L68 32"/><path d="M108 32 L126 26 L138 40 L122 52 L112 44 L108 32 M138 40 L158 34 L164 50"/><path d="M36 106 L58 112 L84 108 L98 122 L80 138 L52 134 L36 106"/></g><g fill="#166534"><circle cx="16" cy="20" r="2.4"/><circle cx="34" cy="36" r="3"/><circle cx="52" cy="40" r="2.6"/><circle cx="38" cy="48" r="2.2"/><circle cx="20" cy="44" r="2.2"/><circle cx="68" cy="32" r="2.4"/><circle cx="108" cy="32" r="2.4"/><circle cx="126" cy="26" r="2.6"/><circle cx="138" cy="40" r="3"/><circle cx="122" cy="52" r="2.2"/><circle cx="112" cy="44" r="2.1"/><circle cx="158" cy="34" r="2.4"/><circle cx="164" cy="50" r="2.3"/><circle cx="36" cy="106" r="2.6"/><circle cx="58" cy="112" r="2.2"/><circle cx="84" cy="108" r="2.5"/><circle cx="98" cy="122" r="2.8"/><circle cx="80" cy="138" r="2.4"/><circle cx="52" cy="134" r="2.3"/></g><g fill="#14532D" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78"><text x="16" y="68">♉ 金牛</text><text x="110" y="72">♍ 處女</text><text x="108" y="142">♑ 摩羯</text></g>', 180, 160)
         },
         z_air: {
           label: '💨 風象(雙子/天秤/水瓶)',
           size: '180px 160px',
-          url: svgUrl(
-            '<g fill="none" stroke="#0284C7" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72">' +
-              '<path d="M18 20 L34 32 L46 48 M46 18 L54 30 L64 46 M34 32 L54 30"/>' +
-              '<path d="M108 44 L132 22 L156 44 L120 56 L108 44"/>' +
-              '<path d="M32 108 L52 98 L72 108 L88 100 M52 98 L56 122 L76 134 L98 124"/>' +
-            '</g>' +
-            '<g fill="#0369A1">' +
-              '<circle cx="18" cy="20" r="2.8"/><circle cx="34" cy="32" r="2.3"/><circle cx="46" cy="48" r="2.4"/><circle cx="46" cy="18" r="2.8"/><circle cx="54" cy="30" r="2.3"/><circle cx="64" cy="46" r="2.4"/>' +
-              '<circle cx="108" cy="44" r="2.6"/><circle cx="132" cy="22" r="3"/><circle cx="156" cy="44" r="2.6"/><circle cx="120" cy="56" r="2.3"/>' +
-              '<circle cx="32" cy="108" r="2.4"/><circle cx="52" cy="98" r="2.8"/><circle cx="72" cy="108" r="2.4"/><circle cx="88" cy="100" r="2.3"/><circle cx="56" cy="122" r="2.3"/><circle cx="76" cy="134" r="2.5"/><circle cx="98" cy="124" r="2.3"/>' +
-            '</g>' +
-            '<g fill="#0C4A6E" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78">' +
-              '<text x="16" y="68">♊ 雙子</text>' +
-              '<text x="112" y="74">♎ 天秤</text>' +
-              '<text x="108" y="142">♒ 水瓶</text>' +
-            '</g>',
-            180, 160
-          )
+          url: svgUrl('<g fill="none" stroke="#0284C7" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72"><path d="M18 20 L34 32 L46 48 M46 18 L54 30 L64 46 M34 32 L54 30"/><path d="M108 44 L132 22 L156 44 L120 56 L108 44"/><path d="M32 108 L52 98 L72 108 L88 100 M52 98 L56 122 L76 134 L98 124"/></g><g fill="#0369A1"><circle cx="18" cy="20" r="2.8"/><circle cx="34" cy="32" r="2.3"/><circle cx="46" cy="48" r="2.4"/><circle cx="46" cy="18" r="2.8"/><circle cx="54" cy="30" r="2.3"/><circle cx="64" cy="46" r="2.4"/><circle cx="108" cy="44" r="2.6"/><circle cx="132" cy="22" r="3"/><circle cx="156" cy="44" r="2.6"/><circle cx="120" cy="56" r="2.3"/><circle cx="32" cy="108" r="2.4"/><circle cx="52" cy="98" r="2.8"/><circle cx="72" cy="108" r="2.4"/><circle cx="88" cy="100" r="2.3"/><circle cx="56" cy="122" r="2.3"/><circle cx="76" cy="134" r="2.5"/><circle cx="98" cy="124" r="2.3"/></g><g fill="#0C4A6E" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78"><text x="16" y="68">♊ 雙子</text><text x="112" y="74">♎ 天秤</text><text x="108" y="142">♒ 水瓶</text></g>', 180, 160)
         },
         z_water: {
           label: '💧 水象(巨蟹/天蠍/雙魚)',
           size: '180px 160px',
-          url: svgUrl(
-            '<g fill="none" stroke="#6366F1" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72">' +
-              '<path d="M22 20 L38 36 L34 52 M38 36 L58 46"/>' +
-              '<path d="M108 24 L118 32 L114 44 M118 32 L134 36 L146 50 L156 58 L166 52 L162 42"/>' +
-              '<path d="M26 104 L42 118 L58 134 L82 122 L98 106 M58 134 L66 112"/>' +
-            '</g>' +
-            '<g fill="#4F46E5">' +
-              '<circle cx="22" cy="20" r="2.4"/><circle cx="38" cy="36" r="2.8"/><circle cx="34" cy="52" r="2.4"/><circle cx="58" cy="46" r="2.5"/>' +
-              '<circle cx="108" cy="24" r="2.4"/><circle cx="118" cy="32" r="2.6"/><circle cx="114" cy="44" r="2.2"/><circle cx="134" cy="36" r="3"/><circle cx="146" cy="50" r="2.4"/><circle cx="156" cy="58" r="2.5"/><circle cx="166" cy="52" r="2.3"/><circle cx="162" cy="42" r="2.2"/>' +
-              '<circle cx="26" cy="104" r="2.5"/><circle cx="42" cy="118" r="2.2"/><circle cx="58" cy="134" r="2.8"/><circle cx="82" cy="122" r="2.3"/><circle cx="98" cy="106" r="2.5"/><circle cx="66" cy="112" r="2.2"/>' +
-            '</g>' +
-            '<g fill="#3730A3" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78">' +
-              '<text x="16" y="70">♋ 巨蟹</text>' +
-              '<text x="112" y="74">♏ 天蠍</text>' +
-              '<text x="108" y="142">♓ 雙魚</text>' +
-            '</g>',
-            180, 160
-          )
+          url: svgUrl('<g fill="none" stroke="#6366F1" stroke-width="1.3" stroke-dasharray="3 2" opacity="0.72"><path d="M22 20 L38 36 L34 52 M38 36 L58 46"/><path d="M108 24 L118 32 L114 44 M118 32 L134 36 L146 50 L156 58 L166 52 L162 42"/><path d="M26 104 L42 118 L58 134 L82 122 L98 106 M58 134 L66 112"/></g><g fill="#4F46E5"><circle cx="22" cy="20" r="2.4"/><circle cx="38" cy="36" r="2.8"/><circle cx="34" cy="52" r="2.4"/><circle cx="58" cy="46" r="2.5"/><circle cx="108" cy="24" r="2.4"/><circle cx="118" cy="32" r="2.6"/><circle cx="114" cy="44" r="2.2"/><circle cx="134" cy="36" r="3"/><circle cx="146" cy="50" r="2.4"/><circle cx="156" cy="58" r="2.5"/><circle cx="166" cy="52" r="2.3"/><circle cx="162" cy="42" r="2.2"/><circle cx="26" cy="104" r="2.5"/><circle cx="42" cy="118" r="2.2"/><circle cx="58" cy="134" r="2.8"/><circle cx="82" cy="122" r="2.3"/><circle cx="98" cy="106" r="2.5"/><circle cx="66" cy="112" r="2.2"/></g><g fill="#3730A3" font-size="11" font-weight="700" font-family="sans-serif" opacity="0.78"><text x="16" y="70">♋ 巨蟹</text><text x="112" y="74">♏ 天蠍</text><text x="108" y="142">♓ 雙魚</text></g>', 180, 160)
         },
         sakura: {
           label: '🌸 櫻花花瓣',
@@ -1541,37 +1469,37 @@
       };
 
       const THEMES = [
-        { id: 'classic', cat: 'classic', name: '純白極簡', wm: 'none', grad: 'linear-gradient(180deg,#FFFFFF,#F9FAFB)', c: { bg: '#FFFFFF', text: '#1F2937', hBg: '#FFFFFF', hText: '#111827', nBg: '#3F3F46', nText: '#FFFFFF', sun: '#B85252', work: '#52525B', sat: '#4472C4', today: '#FCE8E6', border: '#E5E7EB' } },
-        { id: 'lamb_cute', cat: 'classic', name: '可愛小羊剪影', wm: 'sheep', grad: 'linear-gradient(180deg,#FFFFFF,#F8FAFC)', c: { bg: '#FFFFFF', text: '#1F2937', hBg: '#F8FAFC', hText: '#111827', nBg: '#3F3F46', nText: '#FFFFFF', sun: '#B85252', work: '#52525B', sat: '#4472C4', today: '#FCE8E6', border: '#E5E7EB' } },
-        { id: 'dark', cat: 'classic', name: '深夜極簡暗黑', wm: 'dots', grad: 'linear-gradient(180deg,#12151C,#1E293B)', c: { bg: '#12151C', text: '#F3F4F6', hBg: '#1A1F2B', hText: '#F9FAFB', nBg: '#090D16', nText: '#F3F4F6', sun: '#991B1B', work: '#334155', sat: '#1E40AF', today: '#3B1D2A', border: '#2A3140' } },
-        { id: 'kraft', cat: 'classic', name: '復古牛皮紙手帳', wm: 'kraft', grad: 'linear-gradient(180deg,#F7F1E3,#EFE5D1)', c: { bg: '#F7F1E3', text: '#3E2723', hBg: '#EFE5D1', hText: '#3E2723', nBg: '#5D4037', nText: '#FFF8E7', sun: '#B7410E', work: '#6D4C41', sat: '#2E6F7E', today: '#EAD7B7', border: '#DECBB0' } },
-        { id: 'sage', cat: 'classic', name: '莫蘭迪鼠尾草綠', wm: 'grid', grad: 'linear-gradient(180deg,#F4F7F5,#E7F0EA)', c: { bg: '#F4F7F5', text: '#1F332A', hBg: '#E4ECE7', hText: '#1B4332', nBg: '#2D4A3E', nText: '#F0FDF4', sun: '#B85D5D', work: '#4A6B5D', sat: '#3B6E8C', today: '#D8EBE0', border: '#D3E0D8' } },
+        { id: 'classic', cat: 'classic', name: '純白極簡', wm: 'none', grad: 'linear-gradient(180deg,#FFFFFF,#F9FAFB)', c: { bg: '#FFFFFF', text: '#1F2937', hBg: '#FFFFFF', hText: '#111827', nBg: '#3F3F46', nText: '#FFFFFF', sun: '#B85252', work: '#52525B', sat: '#4472C4', today: '#FFF7ED', border: '#E5E7EB' } },
+        { id: 'lamb_cute', cat: 'classic', name: '可愛小羊剪影', wm: 'sheep', grad: 'linear-gradient(180deg,#FFFFFF,#F8FAFC)', c: { bg: '#FFFFFF', text: '#1F2937', hBg: '#F8FAFC', hText: '#111827', nBg: '#3F3F46', nText: '#FFFFFF', sun: '#B85252', work: '#52525B', sat: '#4472C4', today: '#FFF7ED', border: '#E5E7EB' } },
+        { id: 'dark', cat: 'classic', name: '深夜極簡暗黑', wm: 'dots', grad: 'linear-gradient(180deg,#12151C,#1E293B)', c: { bg: '#12151C', text: '#F3F4F6', hBg: '#1A1F2B', hText: '#F9FAFB', nBg: '#090D16', nText: '#F3F4F6', sun: '#991B1B', work: '#334155', sat: '#1E40AF', today: '#431407', border: '#2A3140' } },
+        { id: 'kraft', cat: 'classic', name: '復古牛皮紙手帳', wm: 'kraft', grad: 'linear-gradient(180deg,#F7F1E3,#EFE5D1)', c: { bg: '#F7F1E3', text: '#3E2723', hBg: '#EFE5D1', hText: '#3E2723', nBg: '#5D4037', nText: '#FFF8E7', sun: '#B7410E', work: '#6D4C41', sat: '#2E6F7E', today: '#FFEDD5', border: '#DECBB0' } },
+        { id: 'sage', cat: 'classic', name: '莫蘭迪鼠尾草綠', wm: 'grid', grad: 'linear-gradient(180deg,#F4F7F5,#E7F0EA)', c: { bg: '#F4F7F5', text: '#1F332A', hBg: '#E4ECE7', hText: '#1B4332', nBg: '#2D4A3E', nText: '#F0FDF4', sun: '#B85D5D', work: '#4A6B5D', sat: '#3B6E8C', today: '#FFF7ED', border: '#D3E0D8' } },
 
-        { id: 'xmas', cat: 'festival', name: '聖誕節・雪花松樹', wm: 'xmas', grad: 'linear-gradient(180deg,#FAFDF9,#ECFDF5)', c: { bg: '#FAFDF9', text: '#1B3B2B', hBg: '#14532D', hText: '#FEF08A', nBg: '#991B1B', nText: '#FEF9C3', sun: '#DC2626', work: '#166534', sat: '#B45309', today: '#FEE2E2', border: '#D1FAE5' } },
-        { id: 'cny', cat: 'festival', name: '春節・祥雲紅燈籠', wm: 'cny', grad: 'linear-gradient(180deg,#FFFDF7,#FEF2F2)', c: { bg: '#FFFDF7', text: '#3B1810', hBg: '#991B1B', hText: '#FEF08A', nBg: '#7F1D1D', nText: '#FEF08A', sun: '#B91C1C', work: '#92400E', sat: '#B45309', today: '#FDE68A', border: '#F3D5B5' } },
-        { id: 'moon', cat: 'festival', name: '中秋節・月兔祥雲', wm: 'midautumn', grad: 'linear-gradient(180deg,#FFFDF5,#FEF3C7)', c: { bg: '#FFFDF5', text: '#1E293B', hBg: '#1E1B4B', hText: '#FDE047', nBg: '#312E81', nText: '#FEF08A', sun: '#D97706', work: '#3730A3', sat: '#0284C7', today: '#FEF3C7', border: '#E2E8F0' } },
+        { id: 'xmas', cat: 'festival', name: '聖誕節・雪花松樹', wm: 'xmas', grad: 'linear-gradient(180deg,#FAFDF9,#ECFDF5)', c: { bg: '#FAFDF9', text: '#1B3B2B', hBg: '#14532D', hText: '#FEF08A', nBg: '#991B1B', nText: '#FEF9C3', sun: '#DC2626', work: '#166534', sat: '#B45309', today: '#FFF7ED', border: '#D1FAE5' } },
+        { id: 'cny', cat: 'festival', name: '春節・祥雲紅燈籠', wm: 'cny', grad: 'linear-gradient(180deg,#FFFDF7,#FEF2F2)', c: { bg: '#FFFDF7', text: '#3B1810', hBg: '#991B1B', hText: '#FEF08A', nBg: '#7F1D1D', nText: '#FEF08A', sun: '#B91C1C', work: '#92400E', sat: '#B45309', today: '#FFEDD5', border: '#F3D5B5' } },
+        { id: 'moon', cat: 'festival', name: '中秋節・月兔祥雲', wm: 'midautumn', grad: 'linear-gradient(180deg,#FFFDF5,#FEF3C7)', c: { bg: '#FFFDF5', text: '#1E293B', hBg: '#1E1B4B', hText: '#FDE047', nBg: '#312E81', nText: '#FEF08A', sun: '#D97706', work: '#3730A3', sat: '#0284C7', today: '#FFEDD5', border: '#E2E8F0' } },
         { id: 'halloween', cat: 'festival', name: '萬聖節・南瓜蝙蝠', wm: 'halloween', grad: 'linear-gradient(180deg,#FAF5FF,#FFEDD5)', c: { bg: '#FAF5FF', text: '#2E1065', hBg: '#3B0764', hText: '#FB923C', nBg: '#1E1B4B', nText: '#FDBA74', sun: '#EA580C', work: '#581C87', sat: '#7E22CE', today: '#FFEDD5', border: '#E9D5FF' } },
-        { id: 'dragon', cat: 'festival', name: '端午節・竹葉碧波', wm: 'dragon', grad: 'linear-gradient(180deg,#F2FBF7,#D1FAE5)', c: { bg: '#F2FBF7', text: '#064E3B', hBg: '#065F46', hText: '#FFFFFF', nBg: '#047857', nText: '#ECFDF5', sun: '#DC2626', work: '#0F766E', sat: '#0284C7', today: '#CCFBF1', border: '#A7F3D0' } },
+        { id: 'dragon', cat: 'festival', name: '端午節・竹葉碧波', wm: 'dragon', grad: 'linear-gradient(180deg,#F2FBF7,#D1FAE5)', c: { bg: '#F2FBF7', text: '#064E3B', hBg: '#065F46', hText: '#FFFFFF', nBg: '#047857', nText: '#ECFDF5', sun: '#DC2626', work: '#0F766E', sat: '#0284C7', today: '#FFF7ED', border: '#A7F3D0' } },
 
-        { id: 'z_aries', cat: 'zodiac', name: '♈ 牡羊座・火象', wm: 'z_fire', grad: 'linear-gradient(180deg,#FFF8F7,#FEE2E2)', c: { bg: '#FFF8F7', text: '#3B1212', hBg: '#B91C1C', hText: '#FFFFFF', nBg: '#7F1D1D', nText: '#FEE2E2', sun: '#DC2626', work: '#991B1B', sat: '#EA580C', today: '#FEE2E2', border: '#FECACA' } },
-        { id: 'z_taurus', cat: 'zodiac', name: '♉ 金牛座・土象', wm: 'z_earth', grad: 'linear-gradient(180deg,#F7FAF7,#DCFCE7)', c: { bg: '#F7FAF7', text: '#1B3320', hBg: '#2F5D3A', hText: '#F0FDF4', nBg: '#1F3F27', nText: '#DCFCE7', sun: '#B45309', work: '#3B6E47', sat: '#4D7C0F', today: '#DCFCE7', border: '#D3E5D7' } },
-        { id: 'z_gemini', cat: 'zodiac', name: '♊ 雙子座・風象', wm: 'z_air', grad: 'linear-gradient(180deg,#F5FAFF,#E0F2FE)', c: { bg: '#F5FAFF', text: '#0F2942', hBg: '#0284C7', hText: '#FFFFFF', nBg: '#0369A1', nText: '#E0F2FE', sun: '#E11D48', work: '#0EA5E9', sat: '#2563EB', today: '#FEF9C3', border: '#BAE6FD' } },
-        { id: 'z_cancer', cat: 'zodiac', name: '♋ 巨蟹座・水象', wm: 'z_water', grad: 'linear-gradient(180deg,#F8FAFC,#E0F2FE)', c: { bg: '#F8FAFC', text: '#1E293B', hBg: '#475569', hText: '#F8FAFC', nBg: '#334155', nText: '#F1F5F9', sun: '#E11D48', work: '#64748B', sat: '#3B82F6', today: '#E0F2FE', border: '#CBD5E1' } },
-        { id: 'z_leo', cat: 'zodiac', name: '♌ 獅子座・火象', wm: 'z_fire', grad: 'linear-gradient(180deg,#FFFDF5,#FEF3C7)', c: { bg: '#FFFDF5', text: '#422006', hBg: '#D97706', hText: '#FFFFFF', nBg: '#92400E', nText: '#FEF3C7', sun: '#DC2626', work: '#B45309', sat: '#EA580C', today: '#FEF3C7', border: '#FDE68A' } },
-        { id: 'z_virgo', cat: 'zodiac', name: '♍ 處女座・土象', wm: 'z_earth', grad: 'linear-gradient(180deg,#F4FBF9,#CCFBF1)', c: { bg: '#F4FBF9', text: '#133831', hBg: '#0D9488', hText: '#FFFFFF', nBg: '#115E59', nText: '#CCFBF1', sun: '#E11D48', work: '#0F766E', sat: '#0284C7', today: '#CCFBF1', border: '#99F6E4' } },
-        { id: 'z_libra', cat: 'zodiac', name: '♎ 天秤座・風象', wm: 'z_air', grad: 'linear-gradient(180deg,#FDF7FA,#FCE7F3)', c: { bg: '#FDF7FA', text: '#4A1D36', hBg: '#BE185D', hText: '#FFFFFF', nBg: '#831843', nText: '#FCE7F3', sun: '#E11D48', work: '#9D174D', sat: '#7E22CE', today: '#FCE7F3', border: '#FBCFE8' } },
-        { id: 'z_scorpio', cat: 'zodiac', name: '♏ 天蠍座・水象', wm: 'z_water', grad: 'linear-gradient(180deg,#FAF7FC,#F3E8FF)', c: { bg: '#FAF7FC', text: '#2B103D', hBg: '#581C87', hText: '#F3E8FF', nBg: '#3B0764', nText: '#E9D5FF', sun: '#BE123C', work: '#6B21A8', sat: '#4338CA', today: '#F3E8FF', border: '#E9D5FF' } },
-        { id: 'z_sag', cat: 'zodiac', name: '♐ 射手座・火象', wm: 'z_fire', grad: 'linear-gradient(180deg,#F5F7FF,#DBEAFE)', c: { bg: '#F5F7FF', text: '#172554', hBg: '#1D4ED8', hText: '#FFFFFF', nBg: '#1E3A8A', nText: '#DBEAFE', sun: '#DC2626', work: '#2563EB', sat: '#4F46E5', today: '#DBEAFE', border: '#BFDBFE' } },
-        { id: 'z_cap', cat: 'zodiac', name: '♑ 摩羯座・土象', wm: 'z_earth', grad: 'linear-gradient(180deg,#F9FAFB,#E5E7EB)', c: { bg: '#F9FAFB', text: '#111827', hBg: '#1F2937', hText: '#F9FAFB', nBg: '#111827', nText: '#F3F4F6', sun: '#B91C1C', work: '#374151', sat: '#1D4ED8', today: '#E5E7EB', border: '#D1D5DB' } },
-        { id: 'z_aqua', cat: 'zodiac', name: '♒ 水瓶座・風象', wm: 'z_air', grad: 'linear-gradient(180deg,#F2FCFF,#CFFAFE)', c: { bg: '#F2FCFF', text: '#0C3547', hBg: '#0891B2', hText: '#FFFFFF', nBg: '#155E75', nText: '#CFFAFE', sun: '#E11D48', work: '#0E7490', sat: '#2563EB', today: '#CFFAFE', border: '#A5F3FC' } },
-        { id: 'z_pisces', cat: 'zodiac', name: '♓ 雙魚座・水象', wm: 'z_water', grad: 'linear-gradient(180deg,#F9F7FF,#EDE9FE)', c: { bg: '#F9F7FF', text: '#2E235C', hBg: '#7C3AED', hText: '#FFFFFF', nBg: '#5B21B6', nText: '#EDE9FE', sun: '#DB2777', work: '#6D28D9', sat: '#0284C7', today: '#EDE9FE', border: '#DDD6FE' } },
+        { id: 'z_aries', cat: 'zodiac', name: '♈ 牡羊座・火象', wm: 'z_fire', grad: 'linear-gradient(180deg,#FFF8F7,#FEE2E2)', c: { bg: '#FFF8F7', text: '#3B1212', hBg: '#B91C1C', hText: '#FFFFFF', nBg: '#7F1D1D', nText: '#FEE2E2', sun: '#DC2626', work: '#991B1B', sat: '#EA580C', today: '#FFEDD5', border: '#FECACA' } },
+        { id: 'z_taurus', cat: 'zodiac', name: '♉ 金牛座・土象', wm: 'z_earth', grad: 'linear-gradient(180deg,#F7FAF7,#DCFCE7)', c: { bg: '#F7FAF7', text: '#1B3320', hBg: '#2F5D3A', hText: '#F0FDF4', nBg: '#1F3F27', nText: '#DCFCE7', sun: '#B45309', work: '#3B6E47', sat: '#4D7C0F', today: '#FFF7ED', border: '#D3E5D7' } },
+        { id: 'z_gemini', cat: 'zodiac', name: '♊ 雙子座・風象', wm: 'z_air', grad: 'linear-gradient(180deg,#F5FAFF,#E0F2FE)', c: { bg: '#F5FAFF', text: '#0F2942', hBg: '#0284C7', hText: '#FFFFFF', nBg: '#0369A1', nText: '#E0F2FE', sun: '#E11D48', work: '#0EA5E9', sat: '#2563EB', today: '#FFF7ED', border: '#BAE6FD' } },
+        { id: 'z_cancer', cat: 'zodiac', name: '♋ 巨蟹座・水象', wm: 'z_water', grad: 'linear-gradient(180deg,#F8FAFC,#E0F2FE)', c: { bg: '#F8FAFC', text: '#1E293B', hBg: '#475569', hText: '#F8FAFC', nBg: '#334155', nText: '#F1F5F9', sun: '#E11D48', work: '#64748B', sat: '#3B82F6', today: '#FFF7ED', border: '#CBD5E1' } },
+        { id: 'z_leo', cat: 'zodiac', name: '♌ 獅子座・火象', wm: 'z_fire', grad: 'linear-gradient(180deg,#FFFDF5,#FEF3C7)', c: { bg: '#FFFDF5', text: '#422006', hBg: '#D97706', hText: '#FFFFFF', nBg: '#92400E', nText: '#FEF3C7', sun: '#DC2626', work: '#B45309', sat: '#EA580C', today: '#FFEDD5', border: '#FDE68A' } },
+        { id: 'z_virgo', cat: 'zodiac', name: '♍ 處女座・土象', wm: 'z_earth', grad: 'linear-gradient(180deg,#F4FBF9,#CCFBF1)', c: { bg: '#F4FBF9', text: '#133831', hBg: '#0D9488', hText: '#FFFFFF', nBg: '#115E59', nText: '#CCFBF1', sun: '#E11D48', work: '#0F766E', sat: '#0284C7', today: '#FFF7ED', border: '#99F6E4' } },
+        { id: 'z_libra', cat: 'zodiac', name: '♎ 天秤座・風象', wm: 'z_air', grad: 'linear-gradient(180deg,#FDF7FA,#FCE7F3)', c: { bg: '#FDF7FA', text: '#4A1D36', hBg: '#BE185D', hText: '#FFFFFF', nBg: '#831843', nText: '#FCE7F3', sun: '#E11D48', work: '#9D174D', sat: '#7E22CE', today: '#FFF7ED', border: '#FBCFE8' } },
+        { id: 'z_scorpio', cat: 'zodiac', name: '♏ 天蠍座・水象', wm: 'z_water', grad: 'linear-gradient(180deg,#FAF7FC,#F3E8FF)', c: { bg: '#FAF7FC', text: '#2B103D', hBg: '#581C87', hText: '#F3E8FF', nBg: '#3B0764', nText: '#E9D5FF', sun: '#BE123C', work: '#6B21A8', sat: '#4338CA', today: '#FFF7ED', border: '#E9D5FF' } },
+        { id: 'z_sag', cat: 'zodiac', name: '♐ 射手座・火象', wm: 'z_fire', grad: 'linear-gradient(180deg,#F5F7FF,#DBEAFE)', c: { bg: '#F5F7FF', text: '#172554', hBg: '#1D4ED8', hText: '#FFFFFF', nBg: '#1E3A8A', nText: '#DBEAFE', sun: '#DC2626', work: '#2563EB', sat: '#4F46E5', today: '#FFF7ED', border: '#BFDBFE' } },
+        { id: 'z_cap', cat: 'zodiac', name: '♑ 摩羯座・土象', wm: 'z_earth', grad: 'linear-gradient(180deg,#F9FAFB,#E5E7EB)', c: { bg: '#F9FAFB', text: '#111827', hBg: '#1F2937', hText: '#F9FAFB', nBg: '#111827', nText: '#F3F4F6', sun: '#B91C1C', work: '#374151', sat: '#1D4ED8', today: '#FFF7ED', border: '#D1D5DB' } },
+        { id: 'z_aqua', cat: 'zodiac', name: '♒ 水瓶座・風象', wm: 'z_air', grad: 'linear-gradient(180deg,#F2FCFF,#CFFAFE)', c: { bg: '#F2FCFF', text: '#0C3547', hBg: '#0891B2', hText: '#FFFFFF', nBg: '#155E75', nText: '#CFFAFE', sun: '#E11D48', work: '#0E7490', sat: '#2563EB', today: '#FFF7ED', border: '#A5F3FC' } },
+        { id: 'z_pisces', cat: 'zodiac', name: '♓ 雙魚座・水象', wm: 'z_water', grad: 'linear-gradient(180deg,#F9F7FF,#EDE9FE)', c: { bg: '#F9F7FF', text: '#2E235C', hBg: '#7C3AED', hText: '#FFFFFF', nBg: '#5B21B6', nText: '#EDE9FE', sun: '#DB2777', work: '#6D28D9', sat: '#0284C7', today: '#FFF7ED', border: '#DDD6FE' } },
 
-        { id: 'a_ghibli', cat: 'anime', name: '吉卜力草原風', wm: 'ghibli', grad: 'linear-gradient(180deg,#F6FAF3,#ECFCCB)', c: { bg: '#F6FAF3', text: '#243621', hBg: '#4D7C0F', hText: '#FEFCE8', nBg: '#365314', nText: '#ECFCCB', sun: '#DC2626', work: '#57534E', sat: '#0284C7', today: '#ECFCCB', border: '#D9F99D' } },
-        { id: 'a_cyber', cat: 'anime', name: '賽博龐克霓虹', wm: 'cyber', grad: 'linear-gradient(135deg,#0D0B1A,#1E1638)', c: { bg: '#0D0B1A', text: '#F0F9FF', hBg: '#1E1638', hText: '#38BDF8', nBg: '#090712', nText: '#F472B6', sun: '#E11D48', work: '#312E81', sat: '#0284C7', today: '#3B144A', border: '#2E2654' } },
-        { id: 'a_sakura', cat: 'anime', name: '櫻花少女夢境', wm: 'sakura', grad: 'linear-gradient(180deg,#FFF6F9,#FCE7F3)', c: { bg: '#FFF6F9', text: '#4A1D2F', hBg: '#F472B6', hText: '#FFFFFF', nBg: '#DB2777', nText: '#FFF1F2', sun: '#E11D48', work: '#EC4899', sat: '#8B5CF6', today: '#FCE7F3', border: '#FBCFE8' } },
+        { id: 'a_ghibli', cat: 'anime', name: '吉卜力草原風', wm: 'ghibli', grad: 'linear-gradient(180deg,#F6FAF3,#ECFCCB)', c: { bg: '#F6FAF3', text: '#243621', hBg: '#4D7C0F', hText: '#FEFCE8', nBg: '#365314', nText: '#ECFCCB', sun: '#DC2626', work: '#57534E', sat: '#0284C7', today: '#FFF7ED', border: '#D9F99D' } },
+        { id: 'a_cyber', cat: 'anime', name: '賽博龐克霓虹', wm: 'cyber', grad: 'linear-gradient(135deg,#0D0B1A,#1E1638)', c: { bg: '#0D0B1A', text: '#F0F9FF', hBg: '#1E1638', hText: '#38BDF8', nBg: '#090712', nText: '#F472B6', sun: '#E11D48', work: '#312E81', sat: '#0284C7', today: '#431407', border: '#2E2654' } },
+        { id: 'a_sakura', cat: 'anime', name: '櫻花少女夢境', wm: 'sakura', grad: 'linear-gradient(180deg,#FFF6F9,#FCE7F3)', c: { bg: '#FFF6F9', text: '#4A1D2F', hBg: '#F472B6', hText: '#FFFFFF', nBg: '#DB2777', nText: '#FFF1F2', sun: '#E11D48', work: '#EC4899', sat: '#8B5CF6', today: '#FFF7ED', border: '#FBCFE8' } },
         { id: 'a_shonen', cat: 'anime', name: '熱血少年橘藍', wm: 'shonen', grad: 'linear-gradient(180deg,#FFFBF5,#FFEDD5)', c: { bg: '#FFFBF5', text: '#1F2937', hBg: '#EA580C', hText: '#FFFFFF', nBg: '#1E3A8A', nText: '#FED7AA', sun: '#DC2626', work: '#1D4ED8', sat: '#0284C7', today: '#FFEDD5', border: '#FED7AA' } },
-        { id: 'a_kimetsu', cat: 'anime', name: '和風市松紋', wm: 'ichimatsu', grad: 'linear-gradient(180deg,#F5FAF8,#D1FAE5)', c: { bg: '#F5FAF8', text: '#111827', hBg: '#065F46', hText: '#FFFFFF', nBg: '#111827', nText: '#34D399', sun: '#DC2626', work: '#047857', sat: '#1F2937', today: '#D1FAE5', border: '#A7F3D0' } },
-        { id: 'a_dusk', cat: 'anime', name: '黃昏雲彩星空', wm: 'dusk', grad: 'linear-gradient(180deg,#FFF1F2,#E0E7FF)', c: { bg: '#FFF1F2', text: '#1E1B4B', hBg: '#4338CA', hText: '#FDF2F8', nBg: '#312E81', nText: '#FBCFE8', sun: '#E11D48', work: '#6366F1', sat: '#0284C7', today: '#FCE7F3', border: '#DDD6FE' } }
+        { id: 'a_kimetsu', cat: 'anime', name: '和風市松紋', wm: 'ichimatsu', grad: 'linear-gradient(180deg,#F5FAF8,#D1FAE5)', c: { bg: '#F5FAF8', text: '#111827', hBg: '#065F46', hText: '#FFFFFF', nBg: '#111827', nText: '#34D399', sun: '#DC2626', work: '#047857', sat: '#1F2937', today: '#FFF7ED', border: '#A7F3D0' } },
+        { id: 'a_dusk', cat: 'anime', name: '黃昏雲彩星空', wm: 'dusk', grad: 'linear-gradient(180deg,#FFF1F2,#E0E7FF)', c: { bg: '#FFF1F2', text: '#1E1B4B', hBg: '#4338CA', hText: '#FDF2F8', nBg: '#312E81', nText: '#FBCFE8', sun: '#E11D48', work: '#6366F1', sat: '#0284C7', today: '#FFF7ED', border: '#DDD6FE' } }
       ];
 
       /* ================= Density Presets ================= */
@@ -1587,7 +1515,6 @@
         TW: {
           name: '台灣政府國定假日', flag: '🇹🇼',
           events: [
-            // 2026 (民國115年) 人事行政總處辦公日曆表
             { title: '元旦', start: '2026-01-01' },
             { title: '小年夜', start: '2026-02-15' },
             { title: '除夕', start: '2026-02-16' },
@@ -1610,7 +1537,6 @@
             { title: '臺灣光復節', start: '2026-10-25' },
             { title: '光復節補假', start: '2026-10-26' },
             { title: '行憲紀念日', start: '2026-12-25' },
-            // 2027 (民國116年) 人事行政總處辦公日曆表
             { title: '元旦', start: '2027-01-01' },
             { title: '小年夜', start: '2027-02-04' },
             { title: '除夕', start: '2027-02-05' },
@@ -1756,12 +1682,8 @@
           merged.todayStr = realToday;
           merged.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
           merged.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
-          if (!merged.sync.gasUrl) {
-            merged.sync.gasUrl = DEFAULT_STATE.sync.gasUrl;
-          }
-          if (!merged.verseUrl) {
-            merged.verseUrl = DEFAULT_STATE.verseUrl;
-          }
+          if (!merged.sync.gasUrl) merged.sync.gasUrl = DEFAULT_STATE.sync.gasUrl;
+          if (!merged.verseUrl) merged.verseUrl = DEFAULT_STATE.verseUrl;
           return merged;
         } catch (e) {
           return JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1800,7 +1722,6 @@
         root.style.setProperty('--ev-pad-x', dens.evPadX);
         root.style.setProperty('--event-line-height', dens.lh);
 
-        // Apply per-section font sizes & colors (falling back to theme defaults)
         const fc = ap.fontCustom || {};
         root.style.setProperty('--header-font-size', (fc.headerSize || 16) + 'px');
         root.style.setProperty('--header-text', fc.headerColor || c.hText);
@@ -1857,7 +1778,7 @@
       }
 
       function renderVerseBanner() {
-        const d = parseDate(appState.selectedDate || appState.todayStr);
+        const d = parseDate(appState.todayStr);
         const dow = d.getDay();
         const names = ['主日晨興', '週一晨興', '週二晨興', '週三晨興', '週四晨興', '週五晨興', '週六晨興'];
         const tag = document.getElementById('verseTag');
@@ -1868,7 +1789,7 @@
         }
       }
 
-      /* ================= Shared Helpers & UI State ================= */
+      /* ================= Shared Helpers & Mobile Back Button History Stack ================= */
       let currentDetailDate = null;
       let stickerTargetDate = null;
       let tpTarget = 'start';
@@ -1883,20 +1804,74 @@
         endTime: '10:00'
       };
 
+      const openModalStack = [];
+      let ignoreNextPop = false;
+
       function escapeHtml(str) {
         return String(str || '').replace(/[&<>"']/g, function (m) {
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
         });
       }
 
+      function initHistoryRoot() {
+        try {
+          if (!history.state || (!history.state.lambRoot && !history.state.lambModal)) {
+            history.replaceState({ lambRoot: true }, '');
+          }
+        } catch (e) {}
+      }
+
       function openModal(id) {
         const el = document.getElementById(id);
-        if (el) el.classList.remove('hidden');
+        if (!el) return;
+        const wasHidden = el.classList.contains('hidden');
+        el.classList.remove('hidden');
+        if (wasHidden) {
+          openModalStack.push(id);
+          try {
+            history.pushState({ lambModal: id, depth: openModalStack.length }, '');
+          } catch (e) {}
+        }
       }
-      function closeModal(id) {
+
+      function closeModal(id, fromPopstate) {
         const el = document.getElementById(id);
-        if (el) el.classList.add('hidden');
+        if (!el) return;
+        const wasOpen = !el.classList.contains('hidden');
+        el.classList.add('hidden');
+        if (!wasOpen) return;
+
+        const idx = openModalStack.lastIndexOf(id);
+        if (idx !== -1) openModalStack.splice(idx, 1);
+
+        if (!fromPopstate) {
+          try {
+            if (history.state && history.state.lambModal === id) {
+              ignoreNextPop = true;
+              history.back();
+            }
+          } catch (e) {}
+        }
       }
+
+      window.addEventListener('popstate', function () {
+        if (ignoreNextPop) {
+          ignoreNextPop = false;
+          return;
+        }
+        // 若有開啟中的彈窗，按手機上一頁先關閉最上層彈窗回到行事曆
+        if (openModalStack.length > 0) {
+          const topId = openModalStack.pop();
+          const el = document.getElementById(topId);
+          if (el) el.classList.add('hidden');
+          return;
+        }
+        // 若搜尋列展開，按上一頁先收起搜尋列
+        const searchBar = document.getElementById('searchBar');
+        if (searchBar && !searchBar.classList.contains('hidden')) {
+          searchBar.classList.add('hidden');
+        }
+      });
 
       document.querySelectorAll('[data-close]').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1905,7 +1880,7 @@
       });
       document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
         bd.addEventListener('click', function (e) {
-          if (e.target === bd) bd.classList.add('hidden');
+          if (e.target === bd) closeModal(bd.id);
         });
       });
 
@@ -1938,7 +1913,6 @@
             return;
           }
 
-          // Generate occurrences within [rangeStartStr, rangeEndStr]
           const limitEnd = (until && until < rangeEndStr) ? until : rangeEndStr;
           const startD = parseDate(baseStart);
           let safety = 0;
@@ -2090,13 +2064,11 @@
           const weekStartStr = weekDates[0].ds;
           const weekEndStr = weekDates[6].ds;
 
-          // Background cells (clickable for day detail)
+          // 背景格：僅「今天」顯示反白背景與橘色外框，取消任意日期的藍色選取框
           const bgHtml = weekDates.map(function (wd) {
             const isToday = wd.ds === appState.todayStr;
-            const isSel = wd.ds === appState.selectedDate;
             return '<div class="cal-cell-bg' +
               (isToday ? ' today-cell' : '') +
-              (isSel ? ' selected-cell' : '') +
               '" data-date="' + wd.ds + '"></div>';
           }).join('');
 
@@ -2120,7 +2092,6 @@
             '</div>';
           }).join('');
 
-          // Multi-day spanning events ONLY (colSpan > 1 within this week)
           const multiSpans = allOccs.filter(function (ev) {
             if (ev._occEnd < weekStartStr || ev._occStart > weekEndStr) return false;
             const sStr = ev._occStart < weekStartStr ? weekStartStr : ev._occStart;
@@ -2134,8 +2105,7 @@
             return a._occStart.localeCompare(b._occStart);
           });
 
-          // Pack multi-day bars into the lowest free row for their columns
-          const laneOccupied = []; // laneOccupied[rowIdx] = [bool x 7]
+          const laneOccupied = [];
           const colMaxRow = [-1, -1, -1, -1, -1, -1, -1];
 
           const multiHtml = multiSpans.map(function (ev) {
@@ -2179,7 +2149,6 @@
             '</div>';
           }).join('');
 
-          // Separate 7-column day stacks with invisible exact-height spacers ONLY for multi-day bars touching that column
           const dayStacksHtml = weekDates.map(function (wd, colIdx) {
             const spacerCount = colMaxRow[colIdx] + 1;
             let spacersHtml = '';
@@ -2281,8 +2250,6 @@
           const evId = evEl.getAttribute('data-event-id');
           const evObj = appState.events.find(function (x) { return x.id === evId; });
           if (evObj) {
-            appState.selectedDate = evObj.startDate;
-            renderVerseBanner();
             openEventForm(evObj, evObj.startDate);
           }
           return;
@@ -2292,7 +2259,7 @@
           const ds = cell.getAttribute('data-date');
           appState.selectedDate = ds;
           saveState();
-          renderCalendar();
+          // 直接跳出該天行程，不重繪藍色選取框
           openDayDetailModal(ds);
         }
       });
@@ -2337,11 +2304,11 @@
 
       document.getElementById('btnDayAddEvent').addEventListener('click', function () {
         closeModal('dayDetailModal');
-        openEventForm(null, currentDetailDate || appState.selectedDate);
+        openEventForm(null, currentDetailDate || appState.todayStr);
       });
       document.getElementById('btnDayAddSticker').addEventListener('click', function () {
         closeModal('dayDetailModal');
-        openStickerModal(currentDetailDate || appState.selectedDate);
+        openStickerModal(currentDetailDate || appState.todayStr);
       });
       document.getElementById('dayDetailStickers').addEventListener('click', function (e) {
         const b = e.target.closest('[data-rm-st]');
@@ -2378,11 +2345,8 @@
             return '<option value="' + g.id + '">' + escapeHtml(g.name) + hiddenTag + '</option>';
           }).join('');
 
-          if (forceIncludeGroupId && list.some(function (g) { return g.id === forceIncludeGroupId; })) {
-            grpSel.value = forceIncludeGroupId;
-          } else if (cur && list.some(function (g) { return g.id === cur; })) {
-            grpSel.value = cur;
-          }
+          if (forceIncludeGroupId) grpSel.value = forceIncludeGroupId;
+          else if (cur && list.some(function (g) { return g.id === cur; })) grpSel.value = cur;
         }
         const stSel = document.getElementById('evSticker');
         if (stSel) {
@@ -2432,8 +2396,8 @@
         document.getElementById('evImportant').checked = isEdit ? !!evObj.isImportant : false;
         document.getElementById('evDone').checked = isEdit ? !!evObj.isDone : false;
         document.getElementById('evAllDay').checked = isEdit ? !!evObj.allDay : false;
-        document.getElementById('evStartDate').value = isEdit ? evObj.startDate : (defaultDate || appState.selectedDate);
-        document.getElementById('evEndDate').value = isEdit ? (evObj.endDate || evObj.startDate) : (defaultDate || appState.selectedDate);
+        document.getElementById('evStartDate').value = isEdit ? evObj.startDate : (defaultDate || appState.todayStr);
+        document.getElementById('evEndDate').value = isEdit ? (evObj.endDate || evObj.startDate) : (defaultDate || appState.todayStr);
         document.getElementById('evRepeat').value = isEdit ? (evObj.repeat || 'none') : 'none';
         document.getElementById('evRepeatInterval').value = isEdit ? (evObj.repeatInterval || 1) : 1;
         document.getElementById('evRepeatUntil').value = isEdit ? (evObj.repeatUntil || '') : '';
@@ -2784,6 +2748,7 @@
         if (vi !== null) {
           appState.groups[Number(vi)].visible = e.target.checked;
           saveState();
+          populateFormSelects();
           renderCalendarGroupsToggleList();
           renderCalendar();
         }
@@ -2793,6 +2758,7 @@
         if (vi !== null) {
           appState.groups[Number(vi)].visible = e.target.checked;
           saveState();
+          populateFormSelects();
           renderCalendarGroupsToggleList();
           renderCalendar();
         }
@@ -3063,7 +3029,6 @@
         document.getElementById('wmOpacitySlider').value = ap.watermarkOpacity || 12;
         document.getElementById('wmOpacityLabel').textContent = (ap.watermarkOpacity || 12) + '%';
 
-        // Sync per-section font size & color controls
         const hSize = fc.headerSize || 16;
         document.getElementById('fcHeaderSize').value = hSize;
         document.getElementById('fcHeaderSizeLbl').textContent = hSize + 'px';
@@ -3213,7 +3178,7 @@
         showToast('已套用「' + t.name + '」');
       });
 
-      /* ================= Google Sync & Settings ================= */
+      /* ================= Google Sync & Real-time Write-back ================= */
       function pushEventToGoogle(action, evObj) {
         const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
         if (!gasUrl || !evObj || evObj.layer) return;
@@ -3273,7 +3238,6 @@
           return;
         }
         const sep = appState.sync.gasUrl.indexOf('?') === -1 ? '?' : '&';
-        // 同步前後一年（共兩年）的所有行事曆內容
         const rangeStart = fmtDate(new Date(year - 1, monthIndex, 1));
         const rangeEnd = fmtDate(new Date(year + 1, monthIndex + 1, 0));
         const url = appState.sync.gasUrl + sep + 'action=getEvents&start=' + rangeStart + '&end=' + rangeEnd + '&_t=' + Date.now();
@@ -3407,7 +3371,7 @@
 
       /* ================= Morning Revival Verse Modal ================= */
       document.getElementById('verseBanner').addEventListener('click', function () {
-        const d = parseDate(appState.selectedDate || appState.todayStr);
+        const d = parseDate(appState.todayStr);
         const curDow = d.getDay();
         const labels = ['主日', '週一', '週二', '週三', '週四', '週五', '週六'];
         const linkEl = document.getElementById('morningRevivalLink');
@@ -3423,7 +3387,7 @@
         openModal('verseModal');
       });
       document.getElementById('btnCopyTodayVerse').addEventListener('click', function () {
-        const d = parseDate(appState.selectedDate || appState.todayStr);
+        const d = parseDate(appState.todayStr);
         const labels = ['主日', '週一', '週二', '週三', '週四', '週五', '週六'];
         const txt = labels[d.getDay()] + '：' + stripVerseDayPrefix(appState.verses[d.getDay()] || '');
         const ta = document.createElement('textarea');
@@ -3435,7 +3399,7 @@
         showToast('已複製當日經文');
       });
       document.getElementById('btnSaveVerse').addEventListener('click', function () {
-        const d = parseDate(appState.selectedDate || appState.todayStr);
+        const d = parseDate(appState.todayStr);
         appState.verses[d.getDay()] = stripVerseDayPrefix(document.getElementById('editVerseInput').value.trim());
         const newUrl = document.getElementById('editVerseUrlInput').value.trim();
         appState.verseUrl = newUrl || DEFAULT_STATE.verseUrl;
@@ -3502,17 +3466,30 @@
         openModal('calendarsModal');
       });
       document.getElementById('navStickers').addEventListener('click', function () { openStickerModal(null); });
-      document.getElementById('navAdd').addEventListener('click', function () { openEventForm(null, appState.selectedDate); });
+      document.getElementById('navAdd').addEventListener('click', function () { openEventForm(null, appState.todayStr); });
       document.getElementById('navTheme').addEventListener('click', function () { renderThemeModal(); openModal('themeModal'); });
       document.getElementById('navSettings').addEventListener('click', openSettingsModal);
 
       /* ================= Initial Boot ================= */
-      const verEl = document.getElementById('appVersionText');
-      if (verEl) verEl.textContent = APP_VERSION;
-      ensureDefaultHolidaysLoaded();
-      applyAppearance();
-      renderGroupFilterOptions();
-      renderCalendar();
+      try {
+        initHistoryRoot();
+      } catch (e) {}
+      try {
+        const verEl = document.getElementById('appVersionText');
+        if (verEl) verEl.textContent = APP_VERSION;
+        ensureDefaultHolidaysLoaded();
+        applyAppearance();
+        renderGroupFilterOptions();
+        renderCalendar();
+      } catch (bootErr) {
+        const g = document.getElementById('calendarGrid');
+        if (g) {
+          g.innerHTML = '<div style="padding:16px;color:#DC2626;font-size:13px;font-weight:700;">初始化發生錯誤：' +
+            String(bootErr && bootErr.message ? bootErr.message : bootErr) + '</div>';
+        }
+        const vt = document.getElementById('verseText');
+        if (vt) vt.textContent = '請重新整理頁面或回報上述錯誤訊息';
+      }
     })();
   </script>
 </body>
