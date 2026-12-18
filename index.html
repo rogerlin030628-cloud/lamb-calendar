@@ -370,7 +370,7 @@
       pointer-events: none;
     }
     .ev-span-bar {
-      pointer-events: auto;
+      pointer-events: none;
       width: 100%;
       max-width: 100%;
       min-width: 0;
@@ -423,7 +423,7 @@
     }
     .cal-day-stack.other-month { opacity: 0.48; }
     .ev-item {
-      pointer-events: auto;
+      pointer-events: none;
       width: 100%;
       max-width: 100%;
       min-width: 0;
@@ -1228,7 +1228,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.10</span>
+          小羊行事曆 <span id="appVersionText">v1.1.11</span>
         </div>
       </div>
     </div>
@@ -1264,7 +1264,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.10';
+      const APP_VERSION = 'v1.1.11';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -2244,22 +2244,12 @@
 
       /* ================= Calendar Grid Click Delegation ================= */
       document.getElementById('calendarGrid').addEventListener('click', function (e) {
-        const evEl = e.target.closest('[data-event-id]');
-        if (evEl) {
-          e.stopPropagation();
-          const evId = evEl.getAttribute('data-event-id');
-          const evObj = appState.events.find(function (x) { return x.id === evId; });
-          if (evObj) {
-            openEventForm(evObj, evObj.startDate);
-          }
-          return;
-        }
         const cell = e.target.closest('[data-date]');
         if (cell) {
           const ds = cell.getAttribute('data-date');
           appState.selectedDate = ds;
           saveState();
-          // 直接跳出該天行程，不重繪藍色選取框
+          // 點擊該天任何位置（含行程文字與跨日色條）皆顯示當日所有行程清單
           openDayDetailModal(ds);
         }
       });
