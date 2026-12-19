@@ -1405,12 +1405,38 @@
             <button id="btnSaveSyncCfg" type="button" class="btn btn-gray" style="flex:1;">儲存設定</button>
             <button id="btnRunSyncTest" type="button" class="btn btn-primary" style="flex:1;">立即同步 / 測試</button>
           </div>
+          <div style="border-top:1px solid #E5E7EB; padding-top:6px; display:flex; flex-direction:column; gap:5px;">
+            <div style="font-size:11px; color:#065F46; font-weight:700;">🗄️ Google 雲端硬碟永久保存（小羊行事曆_永久資料庫.json）</div>
+            <div id="gasDriveStatus" style="font-size:10.5px; color:#6B7280;">清除瀏覽資料後，重新填入上方 GAS 網址並點「從雲端硬碟還原」即可救回全部資料與設定。</div>
+            <div style="display:flex; gap:6px;">
+              <button id="btnDriveBackupNow" type="button" class="btn btn-success btn-sm" style="flex:1;">⬆ 備份到雲端硬碟</button>
+              <button id="btnDriveRestoreNow" type="button" class="btn btn-primary btn-sm" style="flex:1;">⬇ 從雲端硬碟還原</button>
+            </div>
+          </div>
         </div>
 
         <div class="card" style="display:flex; flex-direction:column; gap:6px;">
-          <div style="font-weight:700; font-size:12px;">☁️ Firebase Realtime DB (選填)</div>
-          <input id="inputFirebaseUrl" type="text" class="input" placeholder="https://your-app.firebaseio.com" />
-          <input id="inputFirebaseId" type="text" class="input" placeholder="個人同步 ID (例如 lamb-2026)" />
+          <div style="display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-weight:700; font-size:12px;">☁️ Firebase 雲端自動備份（清除瀏覽資料也不會遺失）</span>
+            <span id="fbStatusBadge" style="font-size:10px; font-weight:700; padding:1px 6px; border-radius:999px; background:#E5E7EB; color:#374151;">未設定</span>
+          </div>
+          <div style="font-size:10.5px; color:#6B7280; line-height:1.4;">清除 GitHub 瀏覽資料會清空手機本機快取，設定 Firebase 後每次變更會自動備份到雲端，重新開啟即可一鍵還原。</div>
+          <input id="inputFirebaseUrl" type="text" class="input" placeholder="https://your-app-default-rtdb.firebaseio.com" />
+          <input id="inputFirebaseId" type="text" class="input" placeholder="個人備份 ID (例如 lamb-2026-myname)" />
+          <div id="fbLastSyncText" style="font-size:10.5px; color:#6B7280;"></div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnFbBackupNow" type="button" class="btn btn-primary btn-sm" style="flex:1;">⬆ 立即備份到雲端</button>
+            <button id="btnFbRestoreNow" type="button" class="btn btn-success btn-sm" style="flex:1;">⬇ 從雲端還原</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+          <div style="font-weight:700; font-size:12px;">💾 本機檔案備份與還原（.json）</div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnDownloadBackupFile" type="button" class="btn btn-primary btn-sm" style="flex:1;">⬇ 下載備份檔</button>
+            <button id="btnTriggerImportFile" type="button" class="btn btn-gray btn-sm" style="flex:1;">⬆ 從備份檔還原</button>
+            <input id="inputImportBackupFile" type="file" accept=".json,application/json" style="display:none;" />
+          </div>
         </div>
 
         <div class="card" style="display:flex; flex-direction:column; gap:6px;">
@@ -1423,7 +1449,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v1.1.15</span>
+          小羊行事曆 <span id="appVersionText">v2.0.0-cloud</span>
         </div>
       </div>
     </div>
@@ -1459,7 +1485,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v1.1.15';
+      const APP_VERSION = 'v2.0.0-cloud';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1930,11 +1956,11 @@
         showHiddenGroupsInForm: false,
         activeHolidays: { TW: true, JP: false, US: false, KR: false },
         groups: [
-          { id: 'grp_church', name: '召會生活', color: '#7E22CE', visible: true, googleId: 'google_church@group.calendar.google.com' },
-          { id: 'grp_family', name: '家庭時光', color: '#DC2626', visible: true, googleId: 'google_family@group.calendar.google.com' },
-          { id: 'grp_finance', name: '財務繳費', color: '#0284C7', visible: true, googleId: 'google_finance@group.calendar.google.com' },
-          { id: 'grp_travel', name: '航班旅遊', color: '#059669', visible: true, googleId: 'google_travel@group.calendar.google.com' },
-          { id: 'grp_work', name: '工作/其他', color: '#374151', visible: true, googleId: 'primary' }
+          { id: 'grp_church', name: '召會生活', color: '#7E22CE', visible: true },
+          { id: 'grp_family', name: '家庭時光', color: '#DC2626', visible: true },
+          { id: 'grp_finance', name: '財務繳費', color: '#0284C7', visible: true },
+          { id: 'grp_travel', name: '航班旅遊', color: '#059669', visible: true },
+          { id: 'grp_work', name: '工作/其他', color: '#374151', visible: true }
         ],
         stickers: [
           { id: 'st_money', label: '繳費', emoji: '💰', img: '' },
@@ -1948,25 +1974,8 @@
           { id: 'st_cake', label: '生日', emoji: '🎂', img: '' },
           { id: 'st_hosp', label: '門診', emoji: '🏥', img: '' }
         ],
-        dayStickers: {
-          '2026-12-02': ['st_money'],
-          '2026-12-20': ['st_bill'],
-          '2026-12-21': ['st_money']
-        },
-        events: [
-          { id: 'ev1', title: '感恩節PSRP第一梯', startDate: '2026-12-02', endDate: '2026-12-03', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_family', isImportant: false, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
-          { id: 'ev2', title: '繳手機費', startDate: '2026-12-02', endDate: '2026-12-02', allDay: true, startTime: '09:00', endTime: '10:00', groupId: 'grp_finance', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: false, stickerId: 'st_money', repeat: 'monthly', repeatInterval: 1 },
-          { id: 'ev3', title: '感恩節PSRP第二梯', startDate: '2026-12-04', endDate: '2026-12-05', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_family', isImportant: false, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
-          { id: 'ev4', title: '週中成全聚會', startDate: '2026-12-10', endDate: '2026-12-10', allDay: false, startTime: '19:30', endTime: '21:00', groupId: 'grp_church', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: '', repeat: 'weekly', repeatInterval: 1 },
-          { id: 'ev5', title: '北市年終長老聚會', startDate: '2026-12-11', endDate: '2026-12-12', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_church', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
-          { id: 'ev6', title: '志勳皮膚科回診', startDate: '2026-12-16', endDate: '2026-12-16', allDay: false, startTime: '14:00', endTime: '15:30', groupId: 'grp_family', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: 'st_hosp' },
-          { id: 'ev7', title: '線上午興', startDate: '2026-12-17', endDate: '2026-12-17', allDay: false, startTime: '12:15', endTime: '12:45', groupId: 'grp_church', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: false, stickerId: 'st_sheep' },
-          { id: 'ev8', title: '大同區青職聚會', startDate: '2026-12-17', endDate: '2026-12-17', allDay: false, startTime: '19:30', endTime: '21:00', groupId: 'grp_church', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: '' },
-          { id: 'ev9', title: '大韓航空 KE12 飛往洛杉磯', startDate: '2026-12-19', endDate: '2026-12-20', allDay: false, startTime: '13:25', endTime: '08:40', groupId: 'grp_travel', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: 'st_plane' },
-          { id: 'ev10', title: '美國冬季訓練', startDate: '2026-12-21', endDate: '2026-12-26', allDay: true, startTime: '09:00', endTime: '17:00', groupId: 'grp_church', isImportant: true, isDone: false, isBold: true, isItalic: false, isFramed: true, stickerId: '' },
-          { id: 'ev11', title: '繳台新帳單', startDate: '2026-12-22', endDate: '2026-12-22', allDay: true, startTime: '09:00', endTime: '10:00', groupId: 'grp_finance', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: 'st_bill' },
-          { id: 'ev13', title: '家庭時光', startDate: '2026-12-27', endDate: '2026-12-27', allDay: false, startTime: '18:00', endTime: '20:30', groupId: 'grp_family', isImportant: false, isDone: false, isBold: false, isItalic: false, isFramed: false, stickerId: 'st_heart' }
-        ],
+        dayStickers: {},
+        events: [],
         appearance: {
           fontSize: 11,
           density: 'normal',
@@ -1977,7 +1986,7 @@
           fontCustom: {}
         },
         sync: {
-          gasUrl: 'https://script.google.com/macros/s/AKfycbxwCmh4MTUbxKutZx5Oa5XyknCmS9Q80E4pSHf14PiroVFYkoUaxgY1RVW0f6bY62Hi/exec',
+          gasUrl: '',
           clientId: '',
           firebaseUrl: '',
           firebaseId: '',
@@ -2012,15 +2021,212 @@
           merged.todayStr = realToday;
           merged.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
           merged.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
-          if (!merged.sync.gasUrl) merged.sync.gasUrl = DEFAULT_STATE.sync.gasUrl;
           if (!merged.verseUrl) merged.verseUrl = DEFAULT_STATE.verseUrl;
           return merged;
         } catch (e) {
           return JSON.parse(JSON.stringify(DEFAULT_STATE));
         }
       }
+      let fbAutoBackupTimer = null;
+      function getFirebaseEndpoint() {
+        const s = appState && appState.sync;
+        if (!s || !s.firebaseUrl || !s.firebaseId) return '';
+        const base = String(s.firebaseUrl).trim().replace(/\/+$/, '');
+        const id = String(s.firebaseId).trim().replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!base || !id) return '';
+        return base + '/lamb_calendar/' + id + '.json';
+      }
+
+      function updateFirebaseStatusUI(msg) {
+        const badge = document.getElementById('fbStatusBadge');
+        const txt = document.getElementById('fbLastSyncText');
+        const ep = getFirebaseEndpoint();
+        if (badge) {
+          badge.textContent = ep ? '已設定' : '未設定';
+          badge.style.background = ep ? '#D1FAE5' : '#E5E7EB';
+          badge.style.color = ep ? '#065F46' : '#374151';
+        }
+        if (txt) {
+          if (msg) txt.textContent = msg;
+          else if (appState.sync && appState.sync.fbLastTime) txt.textContent = '上次雲端備份：' + appState.sync.fbLastTime;
+          else txt.textContent = '';
+        }
+      }
+
+      function pushStateToFirebase(silent) {
+        const ep = getFirebaseEndpoint();
+        if (!ep) {
+          if (!silent) showToast('請先填入 Firebase 網址與個人備份 ID');
+          return;
+        }
+        const now = new Date();
+        const ts = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+        const payload = Object.assign({}, appState, { _backupAt: ts, _backupMs: Date.now() });
+        fetch(ep, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function () {
+            appState.sync.fbLastTime = ts;
+            try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+            updateFirebaseStatusUI('✓ 已自動備份至雲端：' + ts);
+            if (!silent) showToast('✓ 已備份完整資料與設定到 Firebase');
+          })
+          .catch(function (err) {
+            updateFirebaseStatusUI('⚠ 雲端備份失敗：' + (err.message || '連線錯誤'));
+            if (!silent) showToast('⚠ Firebase 備份失敗，請確認網址與資料庫規則');
+          });
+      }
+
+      function pullStateFromFirebase(silent) {
+        const ep = getFirebaseEndpoint();
+        if (!ep) {
+          if (!silent) showToast('請先填入 Firebase 網址與個人備份 ID');
+          return;
+        }
+        fetch(ep + '?_t=' + Date.now(), { method: 'GET' })
+          .then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (data) {
+            if (!data || typeof data !== 'object') {
+              if (!silent) showToast('雲端尚無備份資料');
+              return;
+            }
+            const keepFbUrl = appState.sync.firebaseUrl;
+            const keepFbId = appState.sync.firebaseId;
+            appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), data);
+            appState.todayStr = fmtDate(new Date());
+            appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), data.appearance || {});
+            appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), data.sync || {});
+            if (!appState.sync.firebaseUrl) appState.sync.firebaseUrl = keepFbUrl;
+            if (!appState.sync.firebaseId) appState.sync.firebaseId = keepFbId;
+            try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+            ensureDefaultHolidaysLoaded();
+            applyAppearance();
+            renderGroupFilterOptions();
+            renderCalendar();
+            updateSyncBadge();
+            updateFirebaseStatusUI('✓ 已從雲端還原（備份時間：' + (data._backupAt || '未知') + '）');
+            if (!silent) showToast('✓ 已從 Firebase 還原所有行程與設定');
+          })
+          .catch(function (err) {
+            updateFirebaseStatusUI('⚠ 雲端還原失敗：' + (err.message || '連線錯誤'));
+            if (!silent) showToast('⚠ Firebase 還原失敗，請確認網址與 ID');
+          });
+      }
+
+      let driveAutoBackupTimer = null;
+
+      function updateDriveStatusUI(msg, color) {
+        const el = document.getElementById('gasDriveStatus');
+        if (!el) return;
+        if (msg) {
+          el.textContent = msg;
+          el.style.color = color || '#374151';
+        } else if (appState.sync && appState.sync.driveLastTime) {
+          el.textContent = '上次雲端硬碟自動備份：' + appState.sync.driveLastTime;
+          el.style.color = '#065F46';
+        }
+      }
+
+      function pushStateToGoogleDrive(silent) {
+        const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
+        if (!gasUrl) {
+          if (!silent) showToast('請先填入 Google Apps Script Web App URL');
+          return;
+        }
+        const now = new Date();
+        const ts = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
+        const snapshot = Object.assign({}, appState, { _driveBackupAt: ts, _driveBackupMs: Date.now() });
+
+        fetch(gasUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveAppState', state: snapshot })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data || !data.ok) {
+              throw new Error((data && data.error) || '後端尚未更新為 v2.0');
+            }
+            appState.sync.driveLastTime = ts;
+            try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+            updateDriveStatusUI('✓ 已永久備份至 Google 雲端硬碟：' + ts, '#065F46');
+            if (!silent) showToast('✓ 已永久備份到 Google 雲端硬碟');
+          })
+          .catch(function (err) {
+            updateDriveStatusUI('⚠ 雲端硬碟備份失敗（請確認已更新 GAS 後端 v2.0 並允許雲端硬碟權限）：' + (err.message || ''), '#DC2626');
+            if (!silent) showToast('⚠ 備份失敗，請確認 GAS 後端已更新為 v2.0');
+          });
+      }
+
+      function pullStateFromGoogleDrive(silent, onDone) {
+        const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
+        if (!gasUrl) {
+          if (!silent) showToast('請先填入 Google Apps Script Web App URL');
+          if (onDone) onDone(false);
+          return;
+        }
+        const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
+        fetch(gasUrl + sep + 'action=getAppState&_t=' + Date.now(), { method: 'GET', redirect: 'follow' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data || !data.ok) {
+              throw new Error((data && data.error) || '後端尚未更新為 v2.0');
+            }
+            if (!data.found || !data.state) {
+              updateDriveStatusUI('Google 雲端硬碟尚無備份檔，將於下次修改時自動建立。', '#6B7280');
+              if (!silent) showToast('雲端硬碟尚無備份資料');
+              if (onDone) onDone(false);
+              return;
+            }
+            const keepGasUrl = gasUrl;
+            const remote = data.state;
+            appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), remote);
+            appState.todayStr = fmtDate(new Date());
+            appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), remote.appearance || {});
+            appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), remote.sync || {});
+            appState.sync.gasUrl = keepGasUrl;
+            appState.sync.connected = true;
+            try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+            ensureDefaultHolidaysLoaded();
+            applyAppearance();
+            renderGroupFilterOptions();
+            renderCalendar();
+            updateSyncBadge();
+            updateDriveStatusUI('✓ 已從 Google 雲端硬碟還原（備份時間：' + (remote._driveBackupAt || '未知') + '）', '#065F46');
+            if (!silent) showToast('✓ 已從 Google 雲端硬碟還原全部資料與設定');
+            if (onDone) onDone(true);
+          })
+          .catch(function (err) {
+            updateDriveStatusUI('⚠ 無法讀取雲端硬碟備份（請確認 GAS 後端為 v2.0）：' + (err.message || ''), '#DC2626');
+            if (!silent) showToast('⚠ 讀取雲端硬碟備份失敗');
+            if (onDone) onDone(false);
+          });
+      }
+
       function saveState() {
         try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+        if (appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
+          if (driveAutoBackupTimer) clearTimeout(driveAutoBackupTimer);
+          driveAutoBackupTimer = setTimeout(function () {
+            pushStateToGoogleDrive(true);
+          }, 1500);
+        }
+        if (getFirebaseEndpoint()) {
+          if (fbAutoBackupTimer) clearTimeout(fbAutoBackupTimer);
+          fbAutoBackupTimer = setTimeout(function () {
+            pushStateToFirebase(true);
+          }, 2000);
+        }
       }
 
       /* ================= Apply Appearance & Watermark ================= */
@@ -3839,6 +4045,8 @@
         document.getElementById('inputFirebaseUrl').value = appState.sync.firebaseUrl || '';
         document.getElementById('inputFirebaseId').value = appState.sync.firebaseId || '';
         updateSyncBadge();
+        updateDriveStatusUI();
+        updateFirebaseStatusUI();
         openModal('settingsModal');
       }
       document.getElementById('btnSaveSyncCfg').addEventListener('click', function () {
@@ -3847,7 +4055,72 @@
         appState.sync.firebaseUrl = document.getElementById('inputFirebaseUrl').value.trim();
         appState.sync.firebaseId = document.getElementById('inputFirebaseId').value.trim();
         saveState();
+        updateFirebaseStatusUI();
         showToast('已儲存同步設定');
+      });
+      document.getElementById('btnFbBackupNow').addEventListener('click', function () {
+        appState.sync.firebaseUrl = document.getElementById('inputFirebaseUrl').value.trim();
+        appState.sync.firebaseId = document.getElementById('inputFirebaseId').value.trim();
+        pushStateToFirebase(false);
+      });
+      document.getElementById('btnDriveBackupNow').addEventListener('click', function () {
+        appState.sync.gasUrl = document.getElementById('inputGasUrl').value.trim();
+        pushStateToGoogleDrive(false);
+      });
+      document.getElementById('btnDriveRestoreNow').addEventListener('click', function () {
+        appState.sync.gasUrl = document.getElementById('inputGasUrl').value.trim();
+        pullStateFromGoogleDrive(false);
+      });
+      document.getElementById('btnFbRestoreNow').addEventListener('click', function () {
+        appState.sync.firebaseUrl = document.getElementById('inputFirebaseUrl').value.trim();
+        appState.sync.firebaseId = document.getElementById('inputFirebaseId').value.trim();
+        pullStateFromFirebase(false);
+      });
+      document.getElementById('btnDownloadBackupFile').addEventListener('click', function () {
+        try {
+          const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'lamb-calendar-backup-' + fmtDate(new Date()) + '.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('已下載 JSON 備份檔');
+        } catch (e) {
+          showToast('下載失敗，請改用下方同步代碼複製');
+        }
+      });
+      document.getElementById('btnTriggerImportFile').addEventListener('click', function () {
+        document.getElementById('inputImportBackupFile').click();
+      });
+      document.getElementById('inputImportBackupFile').addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const parsed = JSON.parse(String(ev.target.result || '{}'));
+            appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+            appState.todayStr = fmtDate(new Date());
+            appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
+            appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
+            saveState();
+            ensureDefaultHolidaysLoaded();
+            applyAppearance();
+            renderGroupFilterOptions();
+            renderCalendar();
+            updateSyncBadge();
+            updateFirebaseStatusUI();
+            closeModal('settingsModal');
+            showToast('✓ 已從備份檔還原所有行程與設定');
+          } catch (err) {
+            showToast('備份檔格式錯誤');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
       });
       document.getElementById('btnRunSyncTest').addEventListener('click', function () { runGoogleSync(true); });
       document.getElementById('btnExportSyncCode').addEventListener('click', function () {
@@ -3981,6 +4254,11 @@
         initHistoryRoot();
       } catch (e) {}
       try {
+        if (navigator.storage && navigator.storage.persist) {
+          navigator.storage.persist().catch(function () {});
+        }
+      } catch (e) {}
+      try {
         const verEl = document.getElementById('appVersionText');
         if (verEl) verEl.textContent = APP_VERSION;
         ensureDefaultHolidaysLoaded();
@@ -3989,6 +4267,12 @@
         renderCalendar();
         checkDueReminders();
         setInterval(checkDueReminders, 30000);
+        if (appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
+          // 啟動時自動從 Google 雲端硬碟讀取永久保存的資料（若有）
+          if (!safeGetItem(STORAGE_KEY)) {
+            pullStateFromGoogleDrive(true);
+          }
+        }
       } catch (bootErr) {
         const g = document.getElementById('calendarGrid');
         if (g) {
