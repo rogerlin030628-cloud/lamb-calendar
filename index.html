@@ -1400,6 +1400,7 @@
           </div>
           <div id="lastSyncText" style="font-size:11px; color:#6B7280;">上次同步：尚未執行</div>
           <input id="inputGasUrl" type="text" class="input" placeholder="Google Apps Script Web App URL (https://script.google.com/...)" />
+ <input id="inputGasToken" type="text" class="input" placeholder="存取金鑰 Token（選填，需與 GAS 內 ACCESS_TOKEN 相同）" />
           <input id="inputClientId" type="text" class="input" placeholder="Google OAuth Client ID (選填)" />
           <div style="display:flex; gap:6px;">
             <button id="btnSaveSyncCfg" type="button" class="btn btn-gray" style="flex:1;">儲存設定</button>
@@ -1492,9 +1493,15 @@
       function safeGetItem(key) {
         try { return window.localStorage.getItem(key); } catch (e) { return memoryStore; }
       }
+      let quotaWarned = false;
       function safeSetItem(key, val) {
         memoryStore = val;
-        try { window.localStorage.setItem(key, val); } catch (e) {}
+        try { window.localStorage.setItem(key, val); } catch (e) {
+          if (!quotaWarned) {
+            quotaWarned = true;
+            setTimeout(function () { showToast('⚠ 本機儲存空間不足，資料可能未保存。請刪除大型自訂貼圖，並下載備份檔'); }, 0);
+          }
+        }
       }
 
       /* ================= Toast Helper ================= */
@@ -1610,7 +1617,7 @@
         }
         const perm = Notification.permission;
         if (perm === 'granted') {
-          note.textContent = '✓ 已開啟通知權限（提醒將於畫面開啟或背景執行時發送）';
+          note.textContent = '✓ 已開啟通知權限（需保持 App／網頁開啟才會提醒，關閉後無法背景推播）';
           note.style.color = '#059669';
           btn.textContent = '測試通知';
         } else if (perm === 'denied') {
@@ -1642,12 +1649,12 @@
         const today = fmtDate(new Date());
         const rangeStart = addDaysStr(today, -1);
         const rangeEnd = addDaysStr(today, 3);
-        const occs = expandRecurringEventsForRange(rangeStart, rangeEnd);
+        const occs = expandRecurringEventsForRange(rangeStart, rangeEnd, true);
         const notified = loadNotifiedMap();
         let changed = false;
 
         occs.forEach(function (ev) {
-          if (ev.layer || ev.reminderMinutes === null || ev.reminderMinutes === 'none') return;
+          if (ev.layer || ev.isDone || ev.reminderMinutes === null || ev.reminderMinutes === 'none') return;
           const mins = (ev.reminderMinutes === undefined || ev.reminderMinutes === '') ? 10 : Number(ev.reminderMinutes);
           if (isNaN(mins)) return;
           const tStr = ev.allDay ? '09:00' : (ev.startTime || '09:00');
@@ -1987,6 +1994,7 @@
         },
         sync: {
           gasUrl: '',
+          token: '',
           clientId: '',
           firebaseUrl: '',
           firebaseId: '',
@@ -2009,6 +2017,42 @@
         return String(text || '').replace(/^(主日|週[一二三四五六]|星期[日一二三四五六天])[：:]\s*/, '').trim();
       }
 
+      function normalizeState(st) {
+        const clone = function (v) { return JSON.parse(JSON.stringify(v)); };
+        ['events', 'groups', 'stickers'].forEach(function (k) {
+          const v = st[k];
+          if (Array.isArray(v)) return;
+          if (v && typeof v === 'object') st[k] = Object.keys(v).map(function (i) { return v[i]; });
+          else st[k] = clone(DEFAULT_STATE[k]);
+        });
+        st.events = st.events.filter(function (e) { return e && typeof e === 'object'; });
+        st.groups = st.groups.filter(function (g) { return g && typeof g === 'object' && g.id; });
+        if (!st.groups.length) st.groups = clone(DEFAULT_STATE.groups);
+        ['dayStickers', 'activeHolidays', 'verses'].forEach(function (k) {
+          if (!st[k] || typeof st[k] !== 'object') st[k] = clone(DEFAULT_STATE[k]);
+        });
+        // 清掉舊版「未填網址時」自動塞入的假 Google 日曆 ID
+        st.groups.forEach(function (g) {
+          if (g.googleId && (g.googleId === 'primary' || /^google_[a-z]+@group\.calendar\.google\.com$/.test(g.googleId))) {
+            delete g.googleId;
+          }
+        });
+        return st;
+      }
+      function fbDecode(o) {
+        return JSON.parse(JSON.stringify(o), function (k, v) { return v === '__NULL__' ? null : v; });
+      }
+      function gasTokenQS() {
+        const t = (appState && appState.sync && appState.sync.token) || '';
+        return t ? ('&token=' + encodeURIComponent(t)) : '';
+      }
+      function confirmDeleteEvent(ev) {
+        if (!ev) return true;
+        const extra = (ev.repeat && ev.repeat !== 'none') ? '\n（這是重複行程，所有重複都會一併刪除）' : '';
+        const g = ev.googleId ? '\n（Google 行事曆上的行程也會被刪除）' : '';
+        return window.confirm('確定要刪除「' + (ev.title || '無標題') + '」嗎？' + extra + g);
+      }
+
       let appState = loadState();
 
       function loadState() {
@@ -2022,10 +2066,29 @@
           merged.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
           merged.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
           if (!merged.verseUrl) merged.verseUrl = DEFAULT_STATE.verseUrl;
-          return merged;
+          return normalizeState(merged);
         } catch (e) {
           return JSON.parse(JSON.stringify(DEFAULT_STATE));
         }
+      }
+      function applyImportedState(parsed) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid');
+        const prevSync = Object.assign({}, appState.sync);
+        appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+        appState.todayStr = fmtDate(new Date());
+        appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
+        appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
+        ['gasUrl', 'token', 'clientId', 'firebaseUrl', 'firebaseId'].forEach(function (k) {
+          if (!appState.sync[k]) appState.sync[k] = prevSync[k] || '';
+        });
+        normalizeState(appState);
+        saveState();
+        ensureDefaultHolidaysLoaded();
+        applyAppearance();
+        renderGroupFilterOptions();
+        renderCalendar();
+        updateSyncBadge();
+        updateFirebaseStatusUI();
       }
       let fbAutoBackupTimer = null;
       function getFirebaseEndpoint() {
@@ -2065,7 +2128,7 @@
         fetch(ep, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload, function (k, v) { return v === null ? '__NULL__' : v; })
         })
           .then(function (r) {
             if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -2099,14 +2162,16 @@
               if (!silent) showToast('雲端尚無備份資料');
               return;
             }
-            const keepFbUrl = appState.sync.firebaseUrl;
-            const keepFbId = appState.sync.firebaseId;
+            const prevSync = Object.assign({}, appState.sync);
+            data = fbDecode(data);
             appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), data);
             appState.todayStr = fmtDate(new Date());
             appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), data.appearance || {});
             appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), data.sync || {});
-            if (!appState.sync.firebaseUrl) appState.sync.firebaseUrl = keepFbUrl;
-            if (!appState.sync.firebaseId) appState.sync.firebaseId = keepFbId;
+            ['gasUrl', 'token', 'clientId', 'firebaseUrl', 'firebaseId'].forEach(function (k) {
+              if (!appState.sync[k]) appState.sync[k] = prevSync[k] || '';
+            });
+            normalizeState(appState);
             try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
             ensureDefaultHolidaysLoaded();
             applyAppearance();
@@ -2123,6 +2188,7 @@
       }
 
       let driveAutoBackupTimer = null;
+      let driveGuardOk = false;
 
       function updateDriveStatusUI(msg, color) {
         const el = document.getElementById('gasDriveStatus');
@@ -2134,6 +2200,39 @@
           el.textContent = '上次雲端硬碟自動備份：' + appState.sync.driveLastTime;
           el.style.color = '#065F46';
         }
+      }
+
+      function guardedDrivePush() {
+        if (driveGuardOk) { pushStateToGoogleDrive(true); return; }
+        const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
+        if (!gasUrl) return;
+        const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
+        fetch(gasUrl + sep + 'action=getAppState' + gasTokenQS() + '&_t=' + Date.now(), { method: 'GET', redirect: 'follow' })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (!data || !data.ok) throw new Error((data && data.error) || 'bad');
+            if (data.found && data.state) {
+              const remote = data.state;
+              const remoteMs = remote._driveBackupMs || 0;
+              const localMs = (appState.sync && appState.sync.driveLastMs) || 0;
+              const localCount = appState.events.filter(function (e) { return !e.layer; }).length;
+              const remoteCount = (remote.events || []).filter(function (e) { return !e.layer; }).length;
+              if (remoteMs > localMs) {
+                const msg = '偵測到 Google 雲端硬碟上有較新的備份（' + (remote._driveBackupAt || '未知時間') + '，' + remoteCount + ' 筆行程）。\n\n按「確定」＝從雲端還原（建議）\n按「取消」＝保留本機資料';
+                if (window.confirm(msg)) { pullStateFromGoogleDrive(false); return; }
+                if (localCount === 0 && remoteCount > 0 &&
+                    !window.confirm('本機目前沒有任何行程，繼續會清空雲端的 ' + remoteCount + ' 筆行程。確定要覆蓋雲端嗎？')) {
+                  updateDriveStatusUI('已暫停自動備份，避免覆蓋雲端資料', '#B45309');
+                  return;
+                }
+              }
+            }
+            driveGuardOk = true;
+            pushStateToGoogleDrive(true);
+          })
+          .catch(function () {
+            updateDriveStatusUI('⚠ 無法確認雲端備份狀態，已暫停自動備份以避免覆蓋', '#DC2626');
+          });
       }
 
       function pushStateToGoogleDrive(silent) {
@@ -2150,7 +2249,7 @@
           method: 'POST',
           redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveAppState', state: snapshot })
+          body: JSON.stringify({ action: 'saveAppState', token: (appState.sync.token || ''), state: snapshot })
         })
           .then(function (r) { return r.json(); })
           .then(function (data) {
@@ -2158,6 +2257,7 @@
               throw new Error((data && data.error) || '後端尚未更新為 v2.0');
             }
             appState.sync.driveLastTime = ts;
+            appState.sync.driveLastMs = snapshot._driveBackupMs;
             try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
             updateDriveStatusUI('✓ 已永久備份至 Google 雲端硬碟：' + ts, '#065F46');
             if (!silent) showToast('✓ 已永久備份到 Google 雲端硬碟');
@@ -2176,7 +2276,7 @@
           return;
         }
         const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
-        fetch(gasUrl + sep + 'action=getAppState&_t=' + Date.now(), { method: 'GET', redirect: 'follow' })
+        fetch(gasUrl + sep + 'action=getAppState' + gasTokenQS() + '&_t=' + Date.now(), { method: 'GET', redirect: 'follow' })
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.ok) {
@@ -2189,12 +2289,17 @@
               return;
             }
             const keepGasUrl = gasUrl;
+            const keepToken = (appState.sync && appState.sync.token) || '';
             const remote = data.state;
             appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), remote);
             appState.todayStr = fmtDate(new Date());
             appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), remote.appearance || {});
             appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), remote.sync || {});
             appState.sync.gasUrl = keepGasUrl;
+            if (keepToken) appState.sync.token = keepToken;
+            appState.sync.driveLastMs = remote._driveBackupMs || 0;
+            driveGuardOk = true;
+            normalizeState(appState);
             appState.sync.connected = true;
             try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
             ensureDefaultHolidaysLoaded();
@@ -2213,12 +2318,13 @@
           });
       }
 
-      function saveState() {
+      function saveState(localOnly) {
         try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
+        if (localOnly) return;
         if (appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
           if (driveAutoBackupTimer) clearTimeout(driveAutoBackupTimer);
           driveAutoBackupTimer = setTimeout(function () {
-            pushStateToGoogleDrive(true);
+            guardedDrivePush();
           }, 1500);
         }
         if (getFirebaseEndpoint()) {
@@ -2283,6 +2389,9 @@
         root.style.setProperty('--watermark-size', wm.size);
         root.style.setProperty('--watermark-opacity', String(op));
 
+        const impBtn = document.getElementById('btnFilterImportant');
+        if (impBtn) impBtn.classList.toggle('active', !!appState.onlyImportant);
+
         const syncDot = document.getElementById('syncDot');
         if (syncDot) syncDot.classList.toggle('online', !!(appState.sync && appState.sync.connected));
       }
@@ -2297,6 +2406,11 @@
       function isGroupVisible(groupId) {
         const g = appState.groups.find(function (x) { return x.id === groupId; });
         return g ? (g.visible !== false) : true;
+      }
+      function evStickerPrefix(ev) {
+        if (!ev || !ev.stickerId) return '';
+        const st = appState.stickers.find(function (x) { return x.id === ev.stickerId; });
+        return st ? escapeHtml(st.emoji || '🖼️') : '';
       }
       function getStickerObj(stickerId) {
         return appState.stickers.find(function (s) { return s.id === stickerId; }) || null;
@@ -2421,17 +2535,17 @@
       });
 
       /* ================= Recurring Event Expansion ================= */
-      function expandRecurringEventsForRange(rangeStartStr, rangeEndStr) {
-        const searchEl = document.getElementById('searchInput');
-        const grpEl = document.getElementById('groupFilterSelect');
+      function expandRecurringEventsForRange(rangeStartStr, rangeEndStr, ignoreFilters) {
+        const searchEl = ignoreFilters ? null : document.getElementById('searchInput');
+        const grpEl = ignoreFilters ? null : document.getElementById('groupFilterSelect');
         const kw = searchEl ? searchEl.value.trim().toLowerCase() : '';
         const grp = grpEl ? grpEl.value : 'ALL';
         const out = [];
 
         appState.events.forEach(function (ev) {
           if (ev.layer && !appState.activeHolidays[ev.layer]) return;
-          if (!ev.layer && !isGroupVisible(ev.groupId)) return;
-          if (appState.onlyImportant && !ev.isImportant) return;
+          if (!ignoreFilters && !ev.layer && !isGroupVisible(ev.groupId)) return;
+          if (!ignoreFilters && appState.onlyImportant && !ev.isImportant) return;
           if (grp !== 'ALL' && ev.groupId !== grp) return;
           if (kw && (ev.title || '').toLowerCase().indexOf(kw) === -1) return;
 
@@ -2549,7 +2663,7 @@
             appState.viewMonth = 0;
             appState.viewYear += 1;
           }
-          saveState();
+          saveState(true);
           renderCalendar();
           if (grid) {
             grid.style.transform = delta > 0 ? 'translateX(14px)' : 'translateX(-14px)';
@@ -2616,8 +2730,8 @@
               const st = getStickerObj(id);
               if (!st) return '';
               return st.img
-                ? '<img class="sticker-img" src="' + st.img + '" alt="" />'
-                : '<span class="sticker-badge">' + st.emoji + '</span>';
+                ? '<img class="sticker-img" src="' + escapeHtml(st.img) + '" alt="" />'
+                : '<span class="sticker-badge">' + escapeHtml(st.emoji) + '</span>';
             }).join('');
             return '<div class="cal-head-col' + (wd.isOther ? ' other-month' : '') + '">' +
               '<div class="cell-head">' +
@@ -2679,7 +2793,7 @@
               contL ? 'span-cont-left' : '',
               contR ? 'span-cont-right' : ''
             ].filter(Boolean).join(' ');
-            const prefix = ev.isImportant ? '★' : '';
+            const prefix = (ev.isImportant ? '★' : '') + evStickerPrefix(ev);
             return '<div class="' + cls + '" data-event-id="' + escapeHtml(ev._baseId || ev.id) + '" style="grid-column:' + (c0 + 1) + ' / span ' + colSpan + '; grid-row:' + (rowIdx + 1) + '; background-color:' + bgColor + ';">' +
               prefix + escapeHtml(ev.title) +
             '</div>';
@@ -2708,7 +2822,7 @@
               const color = (fcEv.eventOverride && fcEv.eventColor)
                 ? fcEv.eventColor
                 : (ev.layer ? '#DC2626' : getGroupColor(ev.groupId));
-              const prefix = ev.isImportant ? '★' : '';
+              const prefix = (ev.isImportant ? '★' : '') + evStickerPrefix(ev);
               if (isSpanEvent(ev)) {
                 const cls = [
                   'ev-span-bar',
@@ -2784,7 +2898,7 @@
         if (cell) {
           const ds = cell.getAttribute('data-date');
           appState.selectedDate = ds;
-          saveState();
+          saveState(true);
           // 點擊該天任何位置（含行程文字與跨日色條）皆顯示當日所有行程清單
           openDayDetailModal(ds);
         }
@@ -2805,7 +2919,7 @@
         document.getElementById('dayDetailStickers').innerHTML = stIds.map(function (id, idx) {
           const st = getStickerObj(id);
           if (!st) return '';
-          const ico = st.img ? '<img class="sticker-img" src="' + st.img + '" />' : st.emoji;
+          const ico = st.img ? '<img class="sticker-img" src="' + escapeHtml(st.img) + '" />' : escapeHtml(st.emoji);
           return '<button type="button" class="btn btn-gray btn-sm" data-rm-st="' + idx + '" title="點擊移除">' + ico + ' ✕</button>';
         }).join('');
 
@@ -2935,6 +3049,7 @@
         if (!currentDetailEvent) return;
         if (currentDetailEvent.layer) return showToast('國定假日圖層無法直接刪除');
         const targetEv = currentDetailEvent;
+        if (!confirmDeleteEvent(targetEv)) return;
         if (targetEv.googleId) pushEventToGoogle('delete', targetEv);
         appState.events = appState.events.filter(function (x) { return x.id !== targetEv.id; });
         saveState();
@@ -3038,7 +3153,7 @@
           const curSt = stSel.value;
           stSel.innerHTML = '<option value="">（無貼圖）</option>' +
             appState.stickers.map(function (s) {
-              return '<option value="' + s.id + '">' + (s.emoji || '🖼️') + ' ' + escapeHtml(s.label) + '</option>';
+              return '<option value="' + s.id + '">' + escapeHtml(s.emoji || '🖼️') + ' ' + escapeHtml(s.label) + '</option>';
             }).join('');
           stSel.value = curSt;
         }
@@ -3147,6 +3262,9 @@
         const sd = document.getElementById('evStartDate').value;
         let ed = document.getElementById('evEndDate').value || sd;
         if (ed < sd) ed = sd;
+        if (!document.getElementById('evAllDay').checked && ed === sd && formState.endTime <= formState.startTime) {
+          return showToast('結束時間必須晚於開始時間');
+        }
 
         const payload = {
           id: id || ('ev_' + Date.now()),
@@ -3195,6 +3313,7 @@
         const id = document.getElementById('evId').value;
         if (!id) return;
         const targetEv = appState.events.find(function (x) { return x.id === id; });
+        if (!confirmDeleteEvent(targetEv)) return;
         if (targetEv && targetEv.googleId) {
           pushEventToGoogle('delete', targetEv);
         }
@@ -3320,6 +3439,7 @@
             colorModeBtn +
             '<input type="text" class="input" value="' + escapeHtml(g.name) + '" data-gname="' + i + '" style="flex:1;' + (vis ? '' : 'opacity:0.55;') + '" />' +
             '<span style="font-size:10px;color:#6B7280;white-space:nowrap;">' + (g.googleId ? 'G·' : '') + cnt + '筆</span>' +
+            '<button type="button" data-gdel="' + i + '" class="btn btn-gray btn-sm" title="刪除群組" style="padding:3px 6px;font-size:11px;">🗑</button>' +
           '</div>';
         }).join('');
         openModal('groupModal');
@@ -3388,7 +3508,7 @@
         const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
         if (gasUrl) {
           const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
-          const fetchUrl = gasUrl + sep + 'action=getCalendars&_t=' + Date.now();
+          const fetchUrl = gasUrl + sep + 'action=getCalendars' + gasTokenQS() + '&_t=' + Date.now();
           setStatus('正在連線 Google 行事曆讀取群組清單...', '#1D4ED8');
           fetch(fetchUrl, { method: 'GET', redirect: 'follow' })
             .then(function (r) {
@@ -3412,16 +3532,10 @@
               if (onDone) onDone(0, false);
             });
         } else {
-          setTimeout(function () {
-            applyList([
-              { name: '召會生活', color: '#7E22CE', googleId: 'google_church@group.calendar.google.com' },
-              { name: '家庭時光', color: '#DC2626', googleId: 'google_family@group.calendar.google.com' },
-              { name: '財務繳費', color: '#0284C7', googleId: 'google_finance@group.calendar.google.com' },
-              { name: '航班旅遊', color: '#059669', googleId: 'google_travel@group.calendar.google.com' },
-              { name: '工作/其他', color: '#374151', googleId: 'primary' },
-              { name: 'Google 個人提醒', color: '#D97706', googleId: 'google_reminders@group.calendar.google.com' }
-            ], false);
-          }, 300);
+          if (icon) icon.classList.remove('spinning');
+          setStatus('⚠ 尚未填入 Google Apps Script 網址，請先到「設定」填入。', '#B45309');
+          if (showMsg) showToast('⚠ 請先在「設定」填入 GAS 網址');
+          if (onDone) onDone(0, false);
         }
       }
       document.getElementById('btnOpenGroupsFromForm').addEventListener('click', openGroupModal);
@@ -3472,6 +3586,26 @@
         }
       });
       document.getElementById('groupList').addEventListener('click', function (e) {
+        const delBtn = e.target.closest('[data-gdel]');
+        if (delBtn) {
+          const gi = Number(delBtn.getAttribute('data-gdel'));
+          const g = appState.groups[gi];
+          if (!g) return;
+          if (appState.groups.length <= 1) return showToast('至少要保留一個群組');
+          const n = appState.events.filter(function (ev) { return !ev.layer && ev.groupId === g.id; }).length;
+          if (!window.confirm('刪除群組「' + g.name + '」？' + (n ? ('\n其中 ' + n + ' 筆行程會移到第一個剩餘群組。') : ''))) return;
+          appState.groups.splice(gi, 1);
+          const fb = appState.groups[0].id;
+          appState.events.forEach(function (ev) { if (ev.groupId === g.id) ev.groupId = fb; });
+          saveState();
+          renderGroupFilterOptions();
+          populateFormSelects();
+          renderCalendarGroupsToggleList();
+          openGroupModal();
+          renderCalendar();
+          showToast('已刪除群組');
+          return;
+        }
         const cmBtn = e.target.closest('[data-gcolormode]');
         if (!cmBtn) return;
         const idx = Number(cmBtn.getAttribute('data-gcolormode'));
@@ -3532,13 +3666,29 @@
           note.style.display = 'none';
         }
         document.getElementById('stickerGrid').innerHTML = appState.stickers.map(function (s) {
-          const ico = s.img ? '<img class="sticker-img" src="' + s.img + '" style="width:24px;height:24px;" />' : '<span style="font-size:22px;">' + s.emoji + '</span>';
-          return '<button type="button" class="card" data-pick-st="' + s.id + '" style="display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;">' +
-            ico + '<span style="font-size:10px;">' + escapeHtml(s.label) + '</span></button>';
+          const ico = s.img ? '<img class="sticker-img" src="' + escapeHtml(s.img) + '" style="width:24px;height:24px;" />' : '<span style="font-size:22px;">' + escapeHtml(s.emoji) + '</span>';
+          const delMark = /^st_\d+$/.test(s.id) ? '<span data-del-st="' + s.id + '" title="刪除" style="position:absolute;top:0;right:3px;font-size:12px;color:#DC2626;">✕</span>' : '';
+          return '<button type="button" class="card" data-pick-st="' + s.id + '" style="display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;position:relative;">' +
+            delMark + ico + '<span style="font-size:10px;">' + escapeHtml(s.label) + '</span></button>';
         }).join('');
         openModal('stickerModal');
       }
       document.getElementById('stickerGrid').addEventListener('click', function (e) {
+        const delSt = e.target.closest('[data-del-st]');
+        if (delSt) {
+          const did = delSt.getAttribute('data-del-st');
+          if (!window.confirm('刪除這個自訂貼圖？已貼在日期上的也會一併移除。')) return;
+          appState.stickers = appState.stickers.filter(function (x) { return x.id !== did; });
+          Object.keys(appState.dayStickers || {}).forEach(function (k) {
+            appState.dayStickers[k] = appState.dayStickers[k].filter(function (x) { return x !== did; });
+          });
+          appState.events.forEach(function (ev) { if (ev.stickerId === did) ev.stickerId = ''; });
+          saveState();
+          renderCalendar();
+          openStickerModal(stickerTargetDate);
+          showToast('已刪除貼圖');
+          return;
+        }
         const btn = e.target.closest('[data-pick-st]');
         if (!btn) return;
         const stId = btn.getAttribute('data-pick-st');
@@ -3569,12 +3719,27 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = function (ev) {
-          appState.stickers.push({ id: 'st_' + Date.now(), label: file.name.slice(0, 6), emoji: '', img: ev.target.result });
-          saveState();
-          openStickerModal(stickerTargetDate);
-          showToast('已上傳自製圖片貼圖');
+          const img = new Image();
+          img.onload = function () {
+            // 縮成最長邊 96px，避免 base64 圖片塞爆本機儲存空間與雲端備份
+            const max = 96;
+            const ratio = Math.min(1, max / Math.max(img.width, img.height));
+            const cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round(img.width * ratio));
+            cv.height = Math.max(1, Math.round(img.height * ratio));
+            cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+            let data = '';
+            try { data = cv.toDataURL('image/png'); } catch (err) { data = ev.target.result; }
+            appState.stickers.push({ id: 'st_' + Date.now(), label: file.name.slice(0, 6), emoji: '', img: data });
+            saveState();
+            openStickerModal(stickerTargetDate);
+            showToast('已上傳自製圖片貼圖');
+          };
+          img.onerror = function () { showToast('圖片讀取失敗'); };
+          img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
+        e.target.value = '';
       });
 
       /* ================= Real Holidays API + Fallback ================= */
@@ -3699,7 +3864,7 @@
           } else if (raw.indexOf('BEGIN:VEVENT') !== -1) {
             raw.split('BEGIN:VEVENT').slice(1).forEach(function (b, i) {
               const s = b.match(/SUMMARY:(.*)/);
-              const dt = b.match(/DTSTART(?:;VALUE=DATE)?:(\d{4})(\d{2})(\d{2})/);
+              const dt = b.match(/DTSTART[^:\r\n]*:(\d{4})(\d{2})(\d{2})/);
               if (s && dt) {
                 const ds = dt[1] + '-' + dt[2] + '-' + dt[3];
                 appState.events.push({
@@ -3890,6 +4055,10 @@
       function pushEventToGoogle(action, evObj) {
         const gasUrl = (appState.sync && appState.sync.gasUrl) ? appState.sync.gasUrl.trim() : '';
         if (!gasUrl || !evObj || evObj.layer) return;
+        if ((action === 'update' || action === 'delete') && evObj.googleRecurring) {
+          showToast('這是 Google 的重複行程，請到 Google 日曆修改或刪除（本機變更不會同步）');
+          return;
+        }
 
         const grp = appState.groups.find(function (g) { return g.id === evObj.groupId; });
         const targetCalId = (grp && grp.googleId) ? grp.googleId : (evObj.googleCalendarId || '');
@@ -3907,6 +4076,10 @@
           endTime: evObj.endTime || '10:00',
           allDay: !!evObj.allDay,
           timezone: evObj.timezone || 'Asia/Taipei',
+          startMs: evObj.allDay ? null : getZonedTimestampMs(evObj.startDate, evObj.startTime || '09:00', evObj.timezone),
+          endMs: evObj.allDay ? null : getZonedTimestampMs(evObj.endDate || evObj.startDate, evObj.endTime || '10:00', evObj.timezone),
+          oldGoogleCalendarId: evObj.googleCalendarId || '',
+          token: (appState.sync.token || ''),
           reminderMinutes: (evObj.reminderMinutes !== null && evObj.reminderMinutes !== undefined) ? evObj.reminderMinutes : null,
           location: evObj.location || '',
           notes: evObj.notes || ''
@@ -3925,7 +4098,7 @@
               showToast('⚠ Google 同步失敗：' + ((data && data.error) || '未知錯誤'));
               return;
             }
-            if (action === 'create' && data.id) {
+            if ((action === 'create' || action === 'update') && data.id) {
               const idx = appState.events.findIndex(function (x) { return x.id === evObj.id; });
               if (idx !== -1) {
                 appState.events[idx].googleId = data.id;
@@ -3947,35 +4120,59 @@
           if (onDone) onDone(0, false);
           return;
         }
-        const sep = appState.sync.gasUrl.indexOf('?') === -1 ? '?' : '&';
-        const rangeStart = fmtDate(new Date(year - 1, monthIndex, 1));
-        const rangeEnd = fmtDate(new Date(year + 1, monthIndex + 1, 0));
-        const url = appState.sync.gasUrl + sep + 'action=getEvents&start=' + rangeStart + '&end=' + rangeEnd + '&_t=' + Date.now();
+        const gasUrl = appState.sync.gasUrl.trim();
+        const sep = gasUrl.indexOf('?') === -1 ? '?' : '&';
+        const rangeStart = fmtDate(new Date(year, monthIndex - 6, 1));
+        const rangeEnd = fmtDate(new Date(year, monthIndex + 7, 0));
+        const url = gasUrl + sep + 'action=getEvents&start=' + rangeStart + '&end=' + rangeEnd + gasTokenQS() + '&_t=' + Date.now();
+        const LOCAL_KEYS = ['isImportant', 'isDone', 'isBold', 'isItalic', 'isFramed', 'stickerId', 'timezone',
+          'reminderMinutes', 'repeat', 'repeatInterval', 'repeatUntil'];
         fetch(url, { method: 'GET', redirect: 'follow' })
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.ok || !Array.isArray(data.events)) {
               throw new Error('invalid_events');
             }
+            // 先記住舊的本機屬性（重要/完成/樣式/提醒/重複/時區…），同步後還原
+            const oldByKey = {};
+            const oldByGid = {};
+            appState.events.forEach(function (ev) {
+              if (ev.source !== 'google' || !ev.googleId) return;
+              oldByKey[ev.googleId + '|' + ev.startDate] = ev;
+              (oldByGid[ev.googleId] = oldByGid[ev.googleId] || []).push(ev);
+            });
+            // 以「區間重疊」移除舊的 Google 行程，避免跨區間行程重複
             appState.events = appState.events.filter(function (ev) {
               if (ev.source !== 'google') return true;
               const sd = ev.startDate || '';
-              return sd < rangeStart || sd > rangeEnd;
+              const ed = ev.endDate || sd;
+              return ed < rangeStart || sd > rangeEnd;
             });
 
+            const seen = {};
             data.events.forEach(function (gev) {
+              const key = gev.id + '|' + gev.startDate;
+              if (seen[key]) return;
+              seen[key] = true;
+              let old = oldByKey[key];
+              if (!old && !gev.recurring && oldByGid[gev.id] && oldByGid[gev.id].length === 1) old = oldByGid[gev.id][0];
+
               let grp = appState.groups.find(function (g) { return g.googleId === gev.googleCalendarId; });
+              if (!grp && old) grp = appState.groups.find(function (g) { return g.id === old.groupId; });
               if (!grp) grp = appState.groups[0];
-              appState.events.push({
-                id: 'g_' + gev.id,
+
+              const keepLocalTime = !!(old && old.timezone && old.timezone !== 'Asia/Taipei' && !gev.allDay);
+              const ev = {
+                id: old ? old.id : ('g_' + gev.id + '_' + gev.startDate),
                 googleId: gev.id,
                 googleCalendarId: gev.googleCalendarId,
+                googleRecurring: !!gev.recurring,
                 source: 'google',
                 title: gev.title || '(無標題)',
-                startDate: gev.startDate,
-                endDate: gev.endDate || gev.startDate,
-                startTime: gev.startTime || '09:00',
-                endTime: gev.endTime || '10:00',
+                startDate: keepLocalTime ? old.startDate : gev.startDate,
+                endDate: keepLocalTime ? old.endDate : (gev.endDate || gev.startDate),
+                startTime: keepLocalTime ? old.startTime : (gev.startTime || '09:00'),
+                endTime: keepLocalTime ? old.endTime : (gev.endTime || '10:00'),
                 allDay: !!gev.allDay,
                 groupId: grp ? grp.id : 'grp_work',
                 location: gev.location || '',
@@ -3988,7 +4185,11 @@
                 stickerId: '',
                 timezone: 'Asia/Taipei',
                 reminderMinutes: 10
-              });
+              };
+              if (old) {
+                LOCAL_KEYS.forEach(function (k) { if (old[k] !== undefined) ev[k] = old[k]; });
+              }
+              appState.events.push(ev);
             });
 
             saveState();
@@ -4014,17 +4215,21 @@
             if (icon) icon.classList.remove('spinning');
             const now = new Date();
             const ts = (now.getMonth() + 1) + '/' + now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes());
-            appState.sync.connected = true;
-            appState.sync.lastTime = ts;
+            if (ok) {
+              appState.sync.connected = true;
+              appState.sync.lastTime = ts;
+            } else if (appState.sync.gasUrl) {
+              appState.sync.connected = false;
+            }
             saveState();
             applyAppearance();
             updateSyncBadge();
             if (fromSettings) closeModal('settingsModal');
             openGroupModal();
             if (ok) {
-              showToast('✓ 已同步前後一年 Google 行程共 ' + count + ' 筆，請勾選要顯示的群組');
+              showToast('✓ 已同步前後半年 Google 行程共 ' + count + ' 筆，請勾選要顯示的群組');
             } else {
-              showToast(appState.sync.gasUrl ? '⚠ 無法讀取 Google 行程，請確認 GAS 網址與權限' : '✓ 已同步 Google 群組，請勾選要顯示的項目');
+              showToast(appState.sync.gasUrl ? '⚠ 無法讀取 Google 行程，請確認 GAS 網址與權限' : '⚠ 請先在「設定」填入 GAS 網址');
             }
           });
         });
@@ -4042,6 +4247,7 @@
       function openSettingsModal() {
         document.getElementById('inputGasUrl').value = appState.sync.gasUrl || '';
         document.getElementById('inputClientId').value = appState.sync.clientId || '';
+        document.getElementById('inputGasToken').value = appState.sync.token || '';
         document.getElementById('inputFirebaseUrl').value = appState.sync.firebaseUrl || '';
         document.getElementById('inputFirebaseId').value = appState.sync.firebaseId || '';
         updateSyncBadge();
@@ -4052,6 +4258,7 @@
       document.getElementById('btnSaveSyncCfg').addEventListener('click', function () {
         appState.sync.gasUrl = document.getElementById('inputGasUrl').value.trim();
         appState.sync.clientId = document.getElementById('inputClientId').value.trim();
+        appState.sync.token = document.getElementById('inputGasToken').value.trim();
         appState.sync.firebaseUrl = document.getElementById('inputFirebaseUrl').value.trim();
         appState.sync.firebaseId = document.getElementById('inputFirebaseId').value.trim();
         saveState();
@@ -4065,10 +4272,14 @@
       });
       document.getElementById('btnDriveBackupNow').addEventListener('click', function () {
         appState.sync.gasUrl = document.getElementById('inputGasUrl').value.trim();
+        appState.sync.token = document.getElementById('inputGasToken').value.trim();
+        if (appState.events.filter(function (e) { return !e.layer; }).length === 0 &&
+            !window.confirm('本機目前沒有任何行程，備份會覆蓋雲端資料。確定要繼續嗎？')) return;
         pushStateToGoogleDrive(false);
       });
       document.getElementById('btnDriveRestoreNow').addEventListener('click', function () {
         appState.sync.gasUrl = document.getElementById('inputGasUrl').value.trim();
+        appState.sync.token = document.getElementById('inputGasToken').value.trim();
         pullStateFromGoogleDrive(false);
       });
       document.getElementById('btnFbRestoreNow').addEventListener('click', function () {
@@ -4101,18 +4312,7 @@
         const reader = new FileReader();
         reader.onload = function (ev) {
           try {
-            const parsed = JSON.parse(String(ev.target.result || '{}'));
-            appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
-            appState.todayStr = fmtDate(new Date());
-            appState.appearance = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.appearance)), parsed.appearance || {});
-            appState.sync = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE.sync)), parsed.sync || {});
-            saveState();
-            ensureDefaultHolidaysLoaded();
-            applyAppearance();
-            renderGroupFilterOptions();
-            renderCalendar();
-            updateSyncBadge();
-            updateFirebaseStatusUI();
+            applyImportedState(JSON.parse(String(ev.target.result || '{}')));
             closeModal('settingsModal');
             showToast('✓ 已從備份檔還原所有行程與設定');
           } catch (err) {
@@ -4135,12 +4335,7 @@
         const raw = document.getElementById('syncCodeBox').value.trim();
         if (!raw) return showToast('請先貼上同步代碼');
         try {
-          appState = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), JSON.parse(raw));
-          appState.todayStr = fmtDate(new Date());
-          saveState();
-          applyAppearance();
-          renderGroupFilterOptions();
-          renderCalendar();
+          applyImportedState(JSON.parse(raw));
           closeModal('settingsModal');
           showToast('✓ 已匯入並還原行事曆');
         } catch (e) {
@@ -4205,7 +4400,7 @@
         if (!b) return;
         appState.viewYear = Number(document.getElementById('pickerYear').value) || new Date().getFullYear();
         appState.viewMonth = Number(b.getAttribute('data-pm'));
-        saveState();
+        saveState(true);
         renderCalendar();
         closeModal('monthPickerModal');
       });
@@ -4234,7 +4429,7 @@
         appState.viewYear = t.getFullYear();
         appState.viewMonth = t.getMonth();
         appState.selectedDate = ts;
-        saveState();
+        saveState(true);
         renderCalendar();
         showToast('已跳回今天 (' + t.getFullYear() + '/' + (t.getMonth() + 1) + '/' + t.getDate() + ')');
       });
@@ -4267,6 +4462,9 @@
         renderCalendar();
         checkDueReminders();
         setInterval(checkDueReminders, 30000);
+        document.addEventListener('visibilitychange', function () {
+          if (!document.hidden) { checkDueReminders(); }
+        });
         if (appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
           // 啟動時自動從 Google 雲端硬碟讀取永久保存的資料（若有）
           if (!safeGetItem(STORAGE_KEY)) {
