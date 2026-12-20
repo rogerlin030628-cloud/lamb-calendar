@@ -1450,7 +1450,7 @@
         </div>
 
         <div style="text-align:center; font-size:11px; color:#6B7280; padding:4px 0 2px;">
-          小羊行事曆 <span id="appVersionText">v2.0.0-cloud</span>
+          小羊行事曆 <span id="appVersionText">v2.1.0-cloud</span>
         </div>
       </div>
     </div>
@@ -1486,7 +1486,7 @@
       'use strict';
 
       /* ================= Safe Storage Fallback ================= */
-      const APP_VERSION = 'v2.0.0-cloud';
+      const APP_VERSION = 'v2.1.0-cloud';
       const STORAGE_KEY = 'lamb_calendar_v1';
       let memoryStore = null;
 
@@ -1993,7 +1993,7 @@
           fontCustom: {}
         },
         sync: {
-          gasUrl: 'https://script.google.com/macros/s/AKfycbyA9P8FT1xp59FVoXIMKPBjLeL-KEDqlwom1hqf9D11PyKvUDJfHU9ObUpTdtKPH8J1/exec',
+          gasUrl: 'https://script.google.com/macros/s/AKfycbz3N2rPwsecwToIg3X_n4SNKjCf8ZHIt5uNwjo3FphThgivA9CBb-og2P3fpw9GCqAZ/exec',
           token: '',
           clientId: '',
           firebaseUrl: '',
@@ -2255,7 +2255,7 @@
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.ok) {
-              throw new Error((data && data.error) || '後端尚未更新為 v2.0');
+              throw new Error((data && data.error) || '後端尚未更新為 v2.1');
             }
             appState.sync.driveLastTime = ts;
             appState.sync.driveLastMs = snapshot._driveBackupMs;
@@ -2265,7 +2265,7 @@
           })
           .catch(function (err) {
             updateDriveStatusUI('⚠ 雲端硬碟備份失敗（請在 Apps Script 執行 authorizeAll 授權雲端硬碟，並重新部署新版本）：' + (err.message || ''), '#DC2626');
-            if (!silent) showToast('⚠ 備份失敗，請確認 GAS 後端已更新為 v2.0');
+            if (!silent) showToast('⚠ 備份失敗，請確認 GAS 後端已更新為 v2.1');
           });
       }
 
@@ -2281,7 +2281,7 @@
           .then(function (r) { return r.json(); })
           .then(function (data) {
             if (!data || !data.ok) {
-              throw new Error((data && data.error) || '後端尚未更新為 v2.0');
+              throw new Error((data && data.error) || '後端尚未更新為 v2.1');
             }
             if (!data.found || !data.state) {
               updateDriveStatusUI('Google 雲端硬碟尚無備份檔，將於下次修改時自動建立。', '#6B7280');
@@ -2313,7 +2313,7 @@
             if (onDone) onDone(true);
           })
           .catch(function (err) {
-            updateDriveStatusUI('⚠ 無法讀取雲端硬碟備份（請確認 GAS 後端為 v2.0）：' + (err.message || ''), '#DC2626');
+            updateDriveStatusUI('⚠ 無法讀取雲端硬碟備份（請確認 GAS 後端為 v2.1）：' + (err.message || ''), '#DC2626');
             if (!silent) showToast('⚠ 讀取雲端硬碟備份失敗');
             if (onDone) onDone(false);
           });
