@@ -2264,7 +2264,7 @@
             if (!silent) showToast('✓ 已永久備份到 Google 雲端硬碟');
           })
           .catch(function (err) {
-            updateDriveStatusUI('⚠ 雲端硬碟備份失敗（請確認已更新 GAS 後端 v2.0 並允許雲端硬碟權限）：' + (err.message || ''), '#DC2626');
+            updateDriveStatusUI('⚠ 雲端硬碟備份失敗（請在 Apps Script 執行 authorizeAll 授權雲端硬碟，並重新部署新版本）：' + (err.message || ''), '#DC2626');
             if (!silent) showToast('⚠ 備份失敗，請確認 GAS 後端已更新為 v2.0');
           });
       }
