@@ -1993,7 +1993,7 @@
           fontCustom: {}
         },
         sync: {
-          gasUrl: '',
+          gasUrl: 'https://script.google.com/macros/s/AKfycbyA9P8FT1xp59FVoXIMKPBjLeL-KEDqlwom1hqf9D11PyKvUDJfHU9ObUpTdtKPH8J1/exec',
           token: '',
           clientId: '',
           firebaseUrl: '',
@@ -2189,6 +2189,7 @@
 
       let driveAutoBackupTimer = null;
       let driveGuardOk = false;
+      let bootPulling = false;
 
       function updateDriveStatusUI(msg, color) {
         const el = document.getElementById('gasDriveStatus');
@@ -2321,7 +2322,7 @@
       function saveState(localOnly) {
         try { safeSetItem(STORAGE_KEY, JSON.stringify(appState)); } catch (e) {}
         if (localOnly) return;
-        if (appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
+        if (!bootPulling && appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
           if (driveAutoBackupTimer) clearTimeout(driveAutoBackupTimer);
           driveAutoBackupTimer = setTimeout(function () {
             guardedDrivePush();
@@ -4456,6 +4457,9 @@
       try {
         const verEl = document.getElementById('appVersionText');
         if (verEl) verEl.textContent = APP_VERSION;
+        const freshInstall = !safeGetItem(STORAGE_KEY);
+        const hasGas = !!(appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim());
+        if (freshInstall && hasGas) bootPulling = true; // 新裝置：先還原雲端資料，期間不上傳
         ensureDefaultHolidaysLoaded();
         applyAppearance();
         renderGroupFilterOptions();
@@ -4465,11 +4469,9 @@
         document.addEventListener('visibilitychange', function () {
           if (!document.hidden) { checkDueReminders(); }
         });
-        if (appState.sync && appState.sync.gasUrl && appState.sync.gasUrl.trim()) {
+        if (freshInstall && hasGas) {
           // 啟動時自動從 Google 雲端硬碟讀取永久保存的資料（若有）
-          if (!safeGetItem(STORAGE_KEY)) {
-            pullStateFromGoogleDrive(true);
-          }
+          pullStateFromGoogleDrive(true, function () { bootPulling = false; });
         }
       } catch (bootErr) {
         const g = document.getElementById('calendarGrid');
